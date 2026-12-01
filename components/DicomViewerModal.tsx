@@ -319,6 +319,8 @@ export default function DicomViewerModal({
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [toolsMoreOpen, setToolsMoreOpen] = useState(false);
   const toolsMoreRef = useRef<HTMLDivElement | null>(null);
+  const [reportToolsOpen, setReportToolsOpen] = useState(false);
+  const reportToolsRef = useRef<HTMLDivElement | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [storedTemplates, setStoredTemplates] = useState<DocTemplate[]>([]);
   const [showAllTemplates, setShowAllTemplates] = useState(false);
@@ -454,7 +456,7 @@ export default function DicomViewerModal({
   });
 
   useEffect(() => {
-    if (!moreMenuOpen && !toolsMoreOpen) return;
+    if (!moreMenuOpen && !toolsMoreOpen && !reportToolsOpen) return;
     const onDoc = (e: MouseEvent) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
         setMoreMenuOpen(false);
@@ -462,10 +464,13 @@ export default function DicomViewerModal({
       if (toolsMoreRef.current && !toolsMoreRef.current.contains(e.target as Node)) {
         setToolsMoreOpen(false);
       }
+      if (reportToolsRef.current && !reportToolsRef.current.contains(e.target as Node)) {
+        setReportToolsOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
-  }, [moreMenuOpen, toolsMoreOpen]);
+  }, [moreMenuOpen, toolsMoreOpen, reportToolsOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -2894,11 +2899,11 @@ export default function DicomViewerModal({
           >
             
             {/* Rich Formatting Toolbar */}
-            <div className={`@container border-b p-1 flex flex-wrap items-center gap-1.5 text-[13px] shrink-0 select-none print:hidden no-print ${
+            <div className={`@container border-b px-1.5 py-1 lg:p-1 flex flex-nowrap lg:flex-wrap items-center gap-1 lg:gap-1.5 text-[13px] shrink-0 select-none print:hidden no-print ${
               theme === 'dark' ? 'bg-slate-900 border-slate-800 text-slate-200' : 'bg-slate-100 border-slate-300 text-slate-800'
             }`}>
               {/* REPORT TEMPLATE DROPDOWN SELECTOR */}
-              <div className="flex items-center gap-1 min-w-[min(100%,12.5rem)] flex-[1_1_18rem]">
+              <div className="flex items-center gap-1 min-w-0 flex-1 lg:min-w-[min(100%,12.5rem)] lg:flex-[1_1_18rem]">
                 <Sparkles className={`w-3.5 h-3.5 shrink-0 ${theme === 'dark' ? 'text-cyan-400' : 'text-blue-600'}`} />
                 <select
                   value={selectedTemplateId || 'blank'}
@@ -2956,7 +2961,7 @@ export default function DicomViewerModal({
                     : 'Create a template for this study'}
                   aria-label={hasReportDraftContent ? 'Save as new template' : 'Create template'}
                   data-testid="save-as-template"
-                  className={`min-h-[32px] min-w-[32px] px-2 text-[11px] sm:text-xs font-bold border rounded flex items-center justify-center gap-1 transition-all cursor-pointer shrink-0 ${
+                  className={`min-h-[32px] min-w-[32px] px-2 text-[11px] sm:text-xs font-bold border rounded hidden lg:flex items-center justify-center gap-1 transition-all cursor-pointer shrink-0 ${
                     saveTemplateSuccess
                       ? 'bg-emerald-600 border-emerald-500 text-white'
                       : showSaveAsNewTemplate
@@ -2976,13 +2981,13 @@ export default function DicomViewerModal({
                 )}
               </div>
 
-              <p className="basis-full m-0 px-1 text-[11px] leading-4 text-slate-500" data-testid="patient-report-edit-note">
+              <p className="basis-full m-0 px-1 text-[11px] leading-4 text-slate-500 hidden lg:block" data-testid="patient-report-edit-note">
                 {reportLocked ? lockedTitle : 'Click Findings or Impression below to edit this patient only. Templates change only when you explicitly save a template.'}
               </p>
               {templateMatchNote ? (
                 <p
                   data-testid="template-match-note"
-                  className={`basis-full m-0 px-1 text-[11px] leading-4 font-medium ${theme === 'dark' ? 'text-amber-200' : 'text-slate-600'}`}
+                  className={`basis-full m-0 px-1 text-[11px] leading-4 font-medium hidden lg:block ${theme === 'dark' ? 'text-amber-200' : 'text-slate-600'}`}
                 >
                   {templateMatchNote}
                 </p>
@@ -2994,7 +2999,7 @@ export default function DicomViewerModal({
                 <button
                   type="button"
                   onClick={() => setWithHeader(!withHeader)}
-                  className={`px-2 py-0.5 text-[10px] leading-4 font-bold border transition-all cursor-pointer rounded-full whitespace-nowrap shrink-0 ${
+                  className={`hidden lg:inline-flex px-2 py-0.5 text-[10px] leading-4 font-bold border transition-all cursor-pointer rounded-full whitespace-nowrap shrink-0 ${
                     withHeader
                       ? (theme === 'dark' ? 'bg-cyan-600 text-white border-cyan-500 font-extrabold' : 'bg-blue-600 text-white border-blue-500 font-extrabold')
                       : (theme === 'dark' ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-white text-slate-700 border-slate-300')
@@ -3011,7 +3016,7 @@ export default function DicomViewerModal({
                 aria-label="Formatting"
                 title={showFormatting ? 'Hide formatting' : 'Formatting'}
                 data-testid="formatting-toggle"
-                className={`p-1 border rounded transition-colors cursor-pointer shrink-0 ${
+                className={`hidden lg:inline-flex p-1 border rounded transition-colors cursor-pointer shrink-0 ${
                   showFormatting
                     ? (theme === 'dark' ? 'bg-cyan-600 text-white border-cyan-500' : 'bg-blue-600 text-white border-blue-500')
                     : (theme === 'dark' ? 'hover:bg-slate-800 border-slate-700 text-slate-200' : 'hover:bg-slate-200 border-slate-300 text-slate-800')
@@ -3022,6 +3027,89 @@ export default function DicomViewerModal({
 
               {/* Page count + zoom (moved here from the study-chips bar to save a row) */}
               <div className="ml-auto flex items-center gap-1.5 shrink-0">
+                <div className="relative shrink-0 lg:hidden" ref={reportToolsRef}>
+                  <button
+                    type="button"
+                    aria-label="Report settings"
+                    data-testid="report-tools-toggle"
+                    onClick={() => setReportToolsOpen((v) => !v)}
+                    className={`flex items-center justify-center min-h-[32px] min-w-[32px] rounded-lg border ${
+                      reportToolsOpen || showFormatting
+                        ? 'bg-cyan-600 text-white border-cyan-500'
+                        : theme === 'dark'
+                          ? 'border-slate-700 text-slate-200'
+                          : 'border-slate-300 text-slate-700'
+                    }`}
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                  </button>
+                  {reportToolsOpen && (
+                    <div
+                      className={`absolute z-50 right-0 top-full mt-1 w-[min(100vw-1.5rem,18rem)] rounded-xl border shadow-2xl p-2 space-y-2 ${
+                        theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'
+                      }`}
+                    >
+                      {hasCenterHeader ? (
+                        <button
+                          type="button"
+                          onClick={() => setWithHeader(!withHeader)}
+                          className={`w-full px-2 py-1.5 text-[11px] leading-4 font-bold border transition-all cursor-pointer rounded-lg whitespace-nowrap ${
+                            withHeader
+                              ? theme === 'dark'
+                                ? 'bg-cyan-600 text-white border-cyan-500 font-extrabold'
+                                : 'bg-blue-600 text-white border-blue-500 font-extrabold'
+                              : theme === 'dark'
+                                ? 'bg-slate-800 text-slate-300 border-slate-700'
+                                : 'bg-white text-slate-700 border-slate-300'
+                          }`}
+                        >
+                          {withHeader ? 'Header Included' : 'No Header'}
+                        </button>
+                      ) : null}
+                      <input
+                        type="date"
+                        value={activeReportDate}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          const id = activeStudyInfo?.id;
+                          if (id && v) setReportDateEdits((prev) => ({ ...prev, [id]: v }));
+                        }}
+                        title="Report date (defaults to today; set automatically when you sign unless you change it)"
+                        aria-label="Report date"
+                        className={`w-full h-8 px-2 text-[12px] border rounded cursor-pointer ${
+                          theme === 'dark'
+                            ? 'bg-slate-950 border-slate-700 text-slate-200 [color-scheme:dark]'
+                            : 'bg-white border-slate-300 text-slate-800'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={toggleFormatting}
+                        aria-pressed={showFormatting}
+                        aria-label="Formatting"
+                        title={showFormatting ? 'Hide formatting' : 'Formatting'}
+                        className={`w-full flex items-center justify-center gap-2 px-2 py-1.5 border rounded-lg transition-colors cursor-pointer ${
+                          showFormatting
+                            ? theme === 'dark'
+                              ? 'bg-cyan-600 text-white border-cyan-500'
+                              : 'bg-blue-600 text-white border-blue-500'
+                            : theme === 'dark'
+                              ? 'hover:bg-slate-800 border-slate-700 text-slate-200'
+                              : 'hover:bg-slate-200 border-slate-300 text-slate-800'
+                        }`}
+                      >
+                        <Type className="w-3.5 h-3.5" />
+                        <span className="text-[12px] font-semibold">Formatting</span>
+                      </button>
+                      <p className={`m-0 px-0.5 text-[11px] leading-4 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {templateMatchNote
+                          || (reportLocked
+                            ? lockedTitle
+                            : 'Click Findings or Impression below to edit this patient only. Templates change only when you explicitly save a template.')}
+                      </p>
+                    </div>
+                  )}
+                </div>
                 <input
                   type="date"
                   value={activeReportDate}
@@ -3033,7 +3121,7 @@ export default function DicomViewerModal({
                   title="Report date (defaults to today; set automatically when you sign unless you change it)"
                   aria-label="Report date"
                   data-testid="report-date"
-                  className={`h-7 px-1 text-[11px] border rounded shrink-0 cursor-pointer ${
+                  className={`hidden lg:inline h-7 px-1 text-[11px] border rounded shrink-0 cursor-pointer ${
                     theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200 [color-scheme:dark]' : 'bg-white border-slate-300 text-slate-800'
                   }`}
                 />
