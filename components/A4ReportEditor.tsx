@@ -27,6 +27,8 @@ type Slice = { s: number; dispEnd: number; value: string };
 const EDITOR_PAGES_CSS = `
 .rn-page .rn-edit { margin: 0 0 0.75em; line-height: 1.6; }
 .rn-page .rn-edit.rn-split-head { margin-bottom: 0; }
+.rn-page .rn-edit.findings-editor:empty,
+.rn-page .rn-edit.impression-editor:empty { min-height: 2.6em; }
 .rn-page textarea, .rn-page input[type="text"] { font: inherit; letter-spacing: inherit; padding: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .rn-page textarea { display: block; vertical-align: top; }
 `;
@@ -120,10 +122,10 @@ export default function A4ReportEditor({
           if (kind === 'findings' && el.getAttribute('style')) ph.setAttribute('style', el.getAttribute('style') as string);
           if (kind === 'impression') ph.style.fontWeight = '700';
           // Keep measured height so the portal host does not collapse; empty blank
-          // reports still need a tappable hit area (>=40px on screen after scale).
+          // reports need a clear tappable/typing area (>=2 lines on screen after scale).
           const measuredH = el.getBoundingClientRect().height;
-          const current = Math.max(36, Math.ceil(measuredH || 0));
-          const minH = Math.max(40 / scale, current);
+          const current = Math.max(40, Math.ceil(measuredH || 0));
+          const minH = Math.max(56 / Math.max(scale, 0.2), current);
           ph.style.minHeight = `${minH}px`;
           el.parentNode?.replaceChild(ph, el);
         }
@@ -214,6 +216,8 @@ export default function A4ReportEditor({
 
   // Focus findings once per focusFindingsKey when the Report pane is visible and the
   // textarea is mounted/editable. Same key must not re-focus on re-paginate.
+  // Always scroll the Findings block into the report viewport — on Fit zoom the field
+  // sits below the letterhead/patient block, so preventScroll-only focus looks "blank".
   useLayoutEffect(() => {
     if (!focusFindingsKey) {
       focusedFindingsKeyRef.current = null;
@@ -226,24 +230,23 @@ export default function A4ReportEditor({
     focusedFindingsKeyRef.current = focusFindingsKey;
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(0, 0);
-    // Mobile keyboard / visual viewport: bring the field into view once focused.
-    const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
-    if (mobile) {
-      const scrollField = () => {
-        const vv = window.visualViewport;
-        const rect = ta.getBoundingClientRect();
-        if (vv) {
-          const top = vv.offsetTop;
-          const bottom = vv.offsetTop + vv.height;
-          if (rect.top < top + 8 || rect.bottom > bottom - 8) {
-            ta.scrollIntoView({ block: 'center', inline: 'nearest' });
-          }
-        } else {
-          ta.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
-      };
-      requestAnimationFrame(scrollField);
-    }
+    const scrollField = () => {
+      const edit = ta.closest('[data-testid="findings-editor"]') as HTMLElement | null;
+      const heading = edit?.previousElementSibling as HTMLElement | null;
+      const target = heading?.tagName === 'H3' ? heading : edit || ta;
+      target.scrollIntoView({ block: 'start', inline: 'nearest' });
+      const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+      if (!mobile) return;
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const rect = ta.getBoundingClientRect();
+      const top = vv.offsetTop;
+      const bottom = vv.offsetTop + vv.height;
+      if (rect.top < top + 8 || rect.bottom > bottom - 8) {
+        ta.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
+    };
+    requestAnimationFrame(scrollField);
   }, [focusFindingsKey, enableFindingsFocus, readOnly, targets]);
 
   const focusSlice = (k: 'findings' | 'impression', j: number, where: 'start' | 'end') => {
@@ -254,7 +257,7 @@ export default function A4ReportEditor({
     ta.setSelectionRange(at, at);
   };
 
-  const emptyMinHeightPx = Math.max(40 / scale, 36);
+  const emptyMinHeightPx = Math.max(56 / Math.max(scale, 0.2), 40);
 
   const renderSlice = (k: 'findings' | 'impression', j: number) => {
     const list = slices[k];

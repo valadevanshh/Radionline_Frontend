@@ -19,7 +19,8 @@
 /** Page structure; shared by the screen pages and the print document. */
 export const REPORT_PAGES_CSS = `
 .rn-page { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #fff; box-sizing: border-box; }
-.rn-page *, .rn-page *::before, .rn-page *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* box-sizing only — do not zero margin/padding or study-title / Findings headings collapse flush */
+.rn-page *, .rn-page *::before, .rn-page *::after { box-sizing: border-box; }
 .rn-page img, .rn-page svg { display: block; }
 .rn-page .rn-page-bg { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; max-width: none; object-fit: contain; object-position: center top; z-index: 0; pointer-events: none; }
 .rn-page .rn-page-crop { position: absolute; top: 0; left: 0; width: 210mm; height: 42mm; overflow: hidden; z-index: 0; }

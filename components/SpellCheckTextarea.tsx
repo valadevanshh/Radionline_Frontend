@@ -163,10 +163,16 @@ export default function SpellCheckTextarea({
         }}
       />
       <style>{`
-        textarea.rn-spellcheck-ta::placeholder {
-          color: #94a3b8;
-          -webkit-text-fill-color: #94a3b8;
-          opacity: 1;
+        /* Transparent fill on the textarea must not wipe the placeholder (WebKit inherits it). */
+        textarea.rn-spellcheck-ta::placeholder,
+        textarea.rn-spellcheck-ta::-webkit-input-placeholder {
+          color: #94a3b8 !important;
+          -webkit-text-fill-color: #94a3b8 !important;
+          opacity: 1 !important;
+        }
+        textarea.rn-spellcheck-ta::-moz-placeholder {
+          color: #94a3b8 !important;
+          opacity: 1 !important;
         }
       `}</style>
     </div>
