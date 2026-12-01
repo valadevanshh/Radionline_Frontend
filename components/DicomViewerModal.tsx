@@ -1498,7 +1498,7 @@ export default function DicomViewerModal({
       setDragStart({ x: e.clientX, y: e.clientY });
     } else if (activeTool === 'stack') {
       if (Math.abs(dy) > 15) {
-        const seriesLength = SAMPLE_DICOM_SERIES.length;
+        const seriesLength = seriesList.length;
         const delta = dy > 0 ? 1 : -1;
         setViewportSeries((prev) => {
           const next = [...prev];
@@ -1622,7 +1622,17 @@ export default function DicomViewerModal({
     }
   };
 
-
+  const cycleActiveSeries = (delta: number) => {
+    const len = seriesList.length;
+    if (len < 2) return;
+    setViewportSeries((prev) => {
+      const next = [...prev];
+      const cur = next[activeViewportIdx] || 0;
+      next[activeViewportIdx] = (cur + delta + len) % len;
+      return next;
+    });
+  };
+  const mobileSeriesSwipeRef = useRef<{ x: number; y: number } | null>(null);
 
   const numViewports = gridLayout === '1x1' ? 1 : gridLayout === '1x2' ? 2 : gridLayout === '2x1' ? 2 : 4;
 
@@ -2368,10 +2378,82 @@ export default function DicomViewerModal({
             width: !isLgLayout ? '100%' : (isReportingOpen ? `${100 - reportWidthPercent}%` : '100%'),
           }}
         >
-          {/* Single consolidated viewer toolbar */}
+          {/* Viewer toolbar (+ mobile series strip when multiple images) */}
+          <div className="shrink-0 order-last lg:order-none flex flex-col">
+          {seriesList.length > 1 && (
+            <div
+              data-testid="mobile-series-strip"
+              className={`lg:hidden shrink-0 flex items-center gap-1.5 px-2 py-1 border-t ${
+                theme === 'dark' ? 'bg-slate-900/95 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+              onTouchStart={(e) => {
+                const t = e.changedTouches[0];
+                if (t) mobileSeriesSwipeRef.current = { x: t.clientX, y: t.clientY };
+              }}
+              onTouchEnd={(e) => {
+                const start = mobileSeriesSwipeRef.current;
+                mobileSeriesSwipeRef.current = null;
+                const t = e.changedTouches[0];
+                if (!start || !t) return;
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                  cycleActiveSeries(dx < 0 ? 1 : -1);
+                }
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Previous image"
+                onClick={() => cycleActiveSeries(-1)}
+                className={`flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg shrink-0 ${
+                  theme === 'dark' ? 'bg-slate-800/80 hover:bg-slate-700' : 'bg-white hover:bg-slate-100 border border-slate-200'
+                }`}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span data-testid="image-index" className="text-[11px] font-mono font-bold tabular-nums text-cyan-400">
+                {(viewportSeries[activeViewportIdx] || 0) + 1}/{seriesList.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Next image"
+                onClick={() => cycleActiveSeries(1)}
+                className={`flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg shrink-0 ${
+                  theme === 'dark' ? 'bg-slate-800/80 hover:bg-slate-700' : 'bg-white hover:bg-slate-100 border border-slate-200'
+                }`}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {seriesList.map((s, idx) => (
+                  <div
+                    key={s.id}
+                    onClick={() => {
+                      setViewportSeries((prev) => {
+                        const next = [...prev];
+                        next[activeViewportIdx] = idx;
+                        return next;
+                      });
+                    }}
+                    title={`${s.title}`}
+                    onContextMenu={onImageContextMenu(s.imageUrl, s.title)}
+                    className={`w-11 h-8 border-2 cursor-pointer relative overflow-hidden rounded shrink-0 ${
+                      viewportSeries[activeViewportIdx] === idx ? 'border-cyan-400 ring-2 ring-cyan-500/40' : 'border-slate-700 opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={s.imageUrl} alt={s.title} className="w-full h-full object-cover" />
+                    <span className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-cyan-300 text-[7px] leading-[9px] font-mono text-center font-bold truncate">
+                      {s.bodyPart.split(' ')[0]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div
             data-testid="viewer-toolbar"
-            className={`shrink-0 border-b px-2 pl-12 lg:pl-2 py-1.5 lg:py-1 flex items-center gap-1 select-none text-[13px] print:hidden no-print order-last lg:order-none ${
+            className={`shrink-0 border-b px-2 pl-12 lg:pl-2 py-1.5 lg:py-1 flex items-center gap-1 select-none text-[13px] print:hidden no-print ${
               theme === 'dark' ? 'bg-slate-900/95 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
             }`}
           >
@@ -2486,8 +2568,8 @@ export default function DicomViewerModal({
               )}
             </div>
 
-            {/* Series thumbnails (compact, in the viewer toolbar) */}
-            <div className="ml-auto min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pl-1" data-testid="series-strip">
+            {/* Series thumbnails (compact, in the viewer toolbar) — desktop only */}
+            <div className="ml-auto min-w-0 hidden lg:flex items-center gap-1.5 overflow-x-auto no-scrollbar pl-1" data-testid="series-strip">
               <span className="text-[10px] font-bold font-mono text-slate-400 shrink-0 hidden xl:inline">{studyDate}</span>
               {seriesList.map((s, idx) => (
                 <div
@@ -2512,6 +2594,7 @@ export default function DicomViewerModal({
                 </div>
               ))}
             </div>
+          </div>
           </div>
 
           <div
