@@ -313,7 +313,9 @@ export default function DicomViewerModal({
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
-  const [isLgLayout, setIsLgLayout] = useState(false);
+  const [isLgLayout, setIsLgLayout] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [toolsMoreOpen, setToolsMoreOpen] = useState(false);
   const toolsMoreRef = useRef<HTMLDivElement | null>(null);
@@ -833,11 +835,16 @@ export default function DicomViewerModal({
   const setPageViewportEl = useCallback((el: HTMLDivElement | null) => {
     if (!pageRO.current && typeof ResizeObserver !== 'undefined') {
       pageRO.current = new ResizeObserver(() => {
-        // Freeze sheet scale while a report field is focused (mobile keyboard resize).
+        // Keep width updates while typing (desktop split / window resize). Only freeze on
+        // mobile when a report field is focused — keyboard height changes must not rescale.
         const ae = document.activeElement as HTMLElement | null;
-        if (ae && ae.closest?.('[data-testid="report-page-viewport"]') && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) {
-          return;
-        }
+        const focusedInReport =
+          !!ae &&
+          !!ae.closest?.('[data-testid="report-page-viewport"]') &&
+          (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT');
+        const mobile =
+          typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+        if (focusedInReport && mobile) return;
         if (pageVpEl.current) setPageViewportW(pageVpEl.current.clientWidth);
       });
     }
@@ -1813,7 +1820,7 @@ export default function DicomViewerModal({
   const sheetHeightPx = stackedPagesHeightPx(sheetPageCount);
   const sheetGutterPx = pageViewportW > 0 && pageViewportW < 640 ? 6 : 12;
   const sheetScale = pageZoom === 'fit' && pageViewportW > 0
-    ? Math.min(1.6, Math.max(0.2, (pageViewportW - 2 * sheetGutterPx) / sheetWidthPx))
+    ? Math.min(1, Math.max(0.2, (pageViewportW - 2 * sheetGutterPx) / sheetWidthPx))
     : 1;
 
   const buildPrintPayload = (forScreen = false): PrintReportPayload => {
@@ -2419,7 +2426,7 @@ export default function DicomViewerModal({
                 <div
                   className={`absolute z-50 w-[min(100vw-1.5rem,20rem)] max-h-[70vh] overflow-y-auto rounded-xl border shadow-2xl p-2 space-y-2 ${
                     theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'
-                  } bottom-full mb-2 left-0 lg:bottom-auto lg:top-full lg:mt-2 lg:left-auto lg:right-0`}
+                  } bottom-full mb-2 right-0 left-auto lg:bottom-auto lg:top-full lg:mt-2 lg:left-auto lg:right-0`}
                 >
                   <p className="px-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Tools</p>
                   <div className="grid grid-cols-2 gap-1">

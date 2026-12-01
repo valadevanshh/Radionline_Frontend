@@ -216,8 +216,8 @@ export default function A4ReportEditor({
 
   // Focus findings once per focusFindingsKey when the Report pane is visible and the
   // textarea is mounted/editable. Same key must not re-focus on re-paginate.
-  // Always scroll the Findings block into the report viewport — on Fit zoom the field
-  // sits below the letterhead/patient block, so preventScroll-only focus looks "blank".
+  // Desktop: preventScroll only (keeps Fit zoom at the top of the page). Mobile: scroll
+  // the field into view via visualViewport so the keyboard does not hide it.
   useLayoutEffect(() => {
     if (!focusFindingsKey) {
       focusedFindingsKeyRef.current = null;
@@ -230,13 +230,14 @@ export default function A4ReportEditor({
     focusedFindingsKeyRef.current = focusFindingsKey;
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(0, 0);
+    const desktop =
+      typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
+    if (desktop) return;
     const scrollField = () => {
       const edit = ta.closest('[data-testid="findings-editor"]') as HTMLElement | null;
       const heading = edit?.previousElementSibling as HTMLElement | null;
       const target = heading?.tagName === 'H3' ? heading : edit || ta;
       target.scrollIntoView({ block: 'start', inline: 'nearest' });
-      const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
-      if (!mobile) return;
       const vv = window.visualViewport;
       if (!vv) return;
       const rect = ta.getBoundingClientRect();
