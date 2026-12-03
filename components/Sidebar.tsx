@@ -631,9 +631,18 @@ export default function Sidebar({
     const link = n.link || (n.caseId ? `/dashboard/workspace/${n.caseId}` : '');
     if (!link) return;
     const path = link.split('?')[0];
+    const query = link.includes('?') ? link.slice(link.indexOf('?') + 1) : '';
     if (pathname === path) {
       // Case already open: just bring up its Activity panel for a message
-      if (link.includes('activity=1')) window.dispatchEvent(new Event('radionline_open_activity'));
+      if (link.includes('activity=1')) {
+        window.dispatchEvent(new Event('radionline_open_activity'));
+        return;
+      }
+      // Same path with query (e.g. /dashboard?verifyPayments=1): still navigate so listeners reopen
+      if (query) {
+        router.push(link);
+        return;
+      }
       return;
     }
     router.push(link);

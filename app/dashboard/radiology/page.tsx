@@ -52,7 +52,7 @@ export default function RadiologyCentersPage() {
     credentials: 260,
     headerBanner: 160,
     pricing: 180,
-    status: 110,
+    status: 150,
     actions: 200,
   });
 
@@ -403,9 +403,9 @@ export default function RadiologyCentersPage() {
                         <ColumnResizeHandle columnKey="pricing" label="Pricing" width={widths.pricing} minimum={minimums.pricing} onResizeStart={startResizing} onResize={resizeColumn} />
                       </th>
                     )}
-                    <th data-column-key="status" title="Status" className={RT_TABLET_HIDE} style={{ width: widths.status, position: 'relative' }}>
+                    <th data-column-key="status" title="Status" className={RT_TABLET_HIDE} style={{ width: widths.status, minWidth: Math.max(widths.status, 150), position: 'relative' }}>
                       <span>Status</span>
-                      <ColumnResizeHandle columnKey="status" label="Status" width={widths.status} minimum={minimums.status} onResizeStart={startResizing} onResize={resizeColumn} />
+                      <ColumnResizeHandle columnKey="status" label="Status" width={widths.status} minimum={Math.max(minimums.status, 150)} onResizeStart={startResizing} onResize={resizeColumn} />
                     </th>
                     <th data-column-key="actions" title="Actions" style={{ width: widths.actions, textAlign: 'right', position: 'relative' }}>
                       <span>Actions</span>
@@ -487,15 +487,19 @@ export default function RadiologyCentersPage() {
                           </td>
                         );
                       })()}
-                      <td title={(c.isFrozen || c.frozenAt) ? (c.frozenReason || 'Frozen') : 'Active'} className={`p-3.5 ${RT_TABLET_HIDE}`}>
+                      <td
+                        title={(c.isFrozen || c.frozenAt) ? (c.frozenReason || 'Frozen') : 'Active'}
+                        className={`p-3.5 ${RT_TABLET_HIDE}`}
+                        style={{ width: widths.status, minWidth: Math.max(widths.status, 150) }}
+                      >
                         {(c.isFrozen || c.frozenAt) ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[10px] rounded font-mono" data-testid={`center-frozen-${c.id}`}>
-                            <Snowflake className="w-3 h-3" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[10px] rounded font-mono whitespace-nowrap" data-testid={`center-frozen-${c.id}`}>
+                            <Snowflake className="w-3 h-3 shrink-0" />
                             <span>Frozen</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded font-mono">
-                            <CheckCircle className="w-3 h-3 text-emerald-600" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded font-mono whitespace-nowrap">
+                            <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
                             <span>Active</span>
                           </span>
                         )}

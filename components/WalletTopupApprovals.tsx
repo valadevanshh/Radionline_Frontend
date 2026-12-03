@@ -5,7 +5,8 @@
  * Polls every 30 s (and on focus). Approve credits wallet (TOPUP) or marks invoices paid
  * (INVOICE_PAYMENT); Reject leaves balances/invoices unchanged.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Wallet, CheckCircle2, XCircle, Receipt } from 'lucide-react';
 import { ApiClient, apiErrorMessage, type WalletTopup } from '@/lib/api-client';
 import { Modal } from '@/components/ui/Modal';
@@ -17,10 +18,21 @@ function isInvoicePayment(t: WalletTopup) {
 }
 
 export default function WalletTopupApprovals() {
+  return (
+    <Suspense fallback={null}>
+      <WalletTopupApprovalsInner />
+    </Suspense>
+  );
+}
+
+function WalletTopupApprovalsInner() {
   const [items, setItems] = useState<WalletTopup[]>([]);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const seen = useRef<Set<string>>(new Set());
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +54,17 @@ export default function WalletTopupApprovals() {
       window.removeEventListener('focus', onFocus);
     };
   }, [load]);
+
+  // Bell PAYMENT_REQUESTED deep-link: /dashboard?verifyPayments=1 opens this popup.
+  useEffect(() => {
+    if (searchParams.get('verifyPayments') !== '1') return;
+    setOpen(true);
+    load();
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete('verifyPayments');
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [searchParams, load, router, pathname]);
 
   const close = () => {
     items.forEach((i) => seen.current.add(i.id));
@@ -79,7 +102,7 @@ export default function WalletTopupApprovals() {
     }
   };
 
-  if (!items.length) return null;
+  if (!items.length && !open) return null;
 
   const invoiceCount = items.filter(isInvoicePayment).length;
   const topupCount = items.length - invoiceCount;
