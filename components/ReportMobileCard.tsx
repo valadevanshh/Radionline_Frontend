@@ -19,6 +19,7 @@ interface ReportMobileCardProps {
   canPacs: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  viewDisabled?: boolean;
   pendingAge?: React.ReactNode;
   onSelectOption: (report: XRayReport, withHeader: boolean, bodyPart?: string, letterheadId?: string) => void;
   onOpenViewer: (report: XRayReport) => void;
@@ -35,6 +36,7 @@ export function ReportMobileCard({
   canPacs,
   canEdit,
   canDelete,
+  viewDisabled = false,
   pendingAge,
   onSelectOption,
   onOpenViewer,
@@ -127,7 +129,12 @@ export function ReportMobileCard({
           ))}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <ReportOptionsPopover report={report} onSelectOption={onSelectOption} />
+          <ReportOptionsPopover
+            report={report}
+            onSelectOption={onSelectOption}
+            disabled={viewDisabled}
+            disabledTitle="Centre is frozen — viewing reports is disabled"
+          />
           {canPacs && (
             <button
               type="button"

@@ -32,7 +32,7 @@ import {
   formatDateDDMMYYYY,
 } from '@/lib/radiology-store';
 import { ApiClient, getAccessToken, WS_BASE_URL, apiErrorMessage, isPendingApproval } from '@/lib/api-client';
-import { canDeleteRecords, canEditCase, canOpenPacsWorkspace, canUploadCase, canWriteTemplates, showCenterColumn } from '@/lib/access';
+import { canDeleteRecords, canEditCase, canOpenPacsWorkspace, canUploadCase, canViewCenterReports, canWriteTemplates, showCenterColumn } from '@/lib/access';
 import CaseActivityPanel from '@/components/CaseActivityPanel';
 import { RowChatButton, RowEditButton } from '@/components/CaseRowButtons';
 import { toast } from '@/components/ui/Toast';
@@ -319,6 +319,11 @@ function AllPatientReportsContent() {
   };
 
   const handleSelectReportOption = (report: XRayReport, withHeader: boolean, bodyPart?: string, letterheadId?: string) => {
+    if (!canViewCenterReports(session)) {
+      const reason = session?.postpaidDue?.frozenReason?.trim();
+      toast.error(reason ? `Centre frozen: ${reason}` : 'Centre is frozen — viewing reports is disabled.');
+      return;
+    }
     if (!isReportReady(report, bodyPart)) {
       toast.info('This report is still pending.');
       return;
@@ -721,6 +726,7 @@ function AllPatientReportsContent() {
                 canPacs={canPacs}
                 canEdit={canEditCase(session, report)}
                 canDelete={canDeleteRecords(session)}
+                viewDisabled={!canViewCenterReports(session)}
                 pendingAge={<PendingAge createdAt={report.createdAt} />}
                 onSelectOption={handleSelectReportOption}
                 onOpenViewer={openWorkspace}
@@ -864,6 +870,12 @@ function AllPatientReportsContent() {
                         <ReportOptionsPopover
                           report={report}
                           onSelectOption={handleSelectReportOption}
+                          disabled={!canViewCenterReports(session)}
+                          disabledTitle={
+                            session?.postpaidDue?.frozenReason
+                              ? `Centre frozen: ${session.postpaidDue.frozenReason}`
+                              : 'Centre is frozen — viewing reports is disabled'
+                          }
                         />
 
                         {canPacs && (

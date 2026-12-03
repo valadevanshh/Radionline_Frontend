@@ -667,7 +667,9 @@ export default function SuperAdminInvoicesPage() {
                                 <span className="truncate">
                                   {s.patientName} · {s.bodyPart} · {s.modality}
                                 </span>
-                                <span className="font-mono shrink-0">₹{s.amount}</span>
+                                <span className={`font-mono shrink-0 ${s.paidFromWallet || s.paymentLabel ? 'text-emerald-700 font-semibold' : ''}`}>
+                                  {s.paidFromWallet || s.paymentLabel ? 'Paid from wallet' : `₹${s.amount}`}
+                                </span>
                               </li>
                             ))}
                           </ul>

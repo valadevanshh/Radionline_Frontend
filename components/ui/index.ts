@@ -23,7 +23,7 @@ export { PriorityBadge } from './PriorityBadge';
 export type { PriorityBadgeProps } from './PriorityBadge';
 
 export { ConfirmDialog, ConfirmProvider, useConfirm } from './ConfirmDialog';
-export type { ConfirmDialogProps, ConfirmOptions } from './ConfirmDialog';
+export type { ConfirmDialogProps, ConfirmOptions, ConfirmResult } from './ConfirmDialog';
 
 export { ToastProvider, toast } from './Toast';
 

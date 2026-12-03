@@ -344,6 +344,23 @@ export default function CenterInfoProfilePage() {
                       <select value={reportLayout.doctorDetailsPosition} onChange={(e) => setReportLayout((v) => ({ ...v, doctorDetailsPosition: e.target.value as CenterReportLayout['doctorDetailsPosition'] }))} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
                     </label>
                   </div>
+                  <label
+                    className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer"
+                    data-testid="show-study-intro-toggle"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-[#009ef7]"
+                      checked={reportLayout.showStudyIntro}
+                      onChange={(e) => setReportLayout((v) => ({ ...v, showStudyIntro: e.target.checked }))}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-slate-800">Show study intro line on reports</span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+                        Example: <span className="font-mono text-slate-600">MD JAHAGIR&apos;s Chest PA Radiograph shows:-</span>
+                      </span>
+                    </span>
+                  </label>
                 </fieldset>
 
                 <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">

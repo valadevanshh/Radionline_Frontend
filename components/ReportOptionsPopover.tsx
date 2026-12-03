@@ -11,6 +11,9 @@ import { centerLetterheads } from '@/lib/report-layout';
 interface ReportOptionsPopoverProps {
   report: XRayReport;
   onSelectOption: (report: XRayReport, withHeader: boolean, bodyPart?: string, letterheadId?: string) => void;
+  /** When true, View/Print actions are disabled (e.g. centre frozen). */
+  disabled?: boolean;
+  disabledTitle?: string;
 }
 
 function centerHeaders(report: XRayReport) {
@@ -25,7 +28,12 @@ function centerHeaders(report: XRayReport) {
   return match ? centerLetterheads(match) : [];
 }
 
-export default function ReportOptionsPopover({ report, onSelectOption }: ReportOptionsPopoverProps) {
+export default function ReportOptionsPopover({
+  report,
+  onSelectOption,
+  disabled = false,
+  disabledTitle = 'Centre is frozen — viewing reports is disabled',
+}: ReportOptionsPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -38,7 +46,12 @@ export default function ReportOptionsPopover({ report, onSelectOption }: ReportO
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (disabled) setIsOpen(false);
+  }, [disabled]);
+
   const toggleOpen = () => {
+    if (disabled) return;
     if (!isOpen && buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
       const popoverWidth = 288;
@@ -86,9 +99,15 @@ export default function ReportOptionsPopover({ report, onSelectOption }: ReportO
         ref={buttonRef}
         type="button"
         onClick={toggleOpen}
-        className="inline-flex items-center justify-center gap-1 p-2 text-xs font-semibold text-[#009ef7] bg-[#009ef7]/10 hover:bg-[#009ef7] hover:text-white border border-[#009ef7]/30 transition-all cursor-pointer rounded-lg shrink-0 shadow-2xs"
-        title="View X-Ray Report Options"
+        disabled={disabled}
+        className={`inline-flex items-center justify-center gap-1 p-2 text-xs font-semibold border transition-all rounded-lg shrink-0 shadow-2xs ${
+          disabled
+            ? 'text-slate-400 bg-slate-100 border-slate-200 cursor-not-allowed opacity-70'
+            : 'text-[#009ef7] bg-[#009ef7]/10 hover:bg-[#009ef7] hover:text-white border-[#009ef7]/30 cursor-pointer'
+        }`}
+        title={disabled ? disabledTitle : 'View X-Ray Report Options'}
         aria-label="Actions"
+        aria-disabled={disabled}
       >
         <FileText className="w-4 h-4" />
         <ChevronDown className={`w-2.5 h-2.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />

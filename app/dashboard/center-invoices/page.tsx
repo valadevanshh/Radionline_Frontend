@@ -360,10 +360,15 @@ export default function CenterInvoicesPage() {
                               <span className="font-semibold text-slate-800 min-w-0 break-words">
                                 {s.patientName}
                               </span>
-                              <span className="font-mono font-bold shrink-0">{'\u20B9'}{s.amount}</span>
+                              <span className="font-mono font-bold shrink-0">
+                                {s.paidFromWallet || s.paymentLabel
+                                  ? 'Paid from wallet'
+                                  : `${'\u20B9'}${s.amount}`}
+                              </span>
                             </div>
                             <div className="text-slate-500 mt-0.5">
                               #{s.studyIndex} {s.bodyPart} {'\u00b7'} {s.modality}
+                              {(s.paidFromWallet || s.paymentLabel) ? ` · ₹${s.amount}` : ''}
                             </div>
                           </li>
                         ))}
@@ -386,7 +391,11 @@ export default function CenterInvoicesPage() {
                                   #{s.studyIndex} {s.bodyPart}
                                 </td>
                                 <td className="px-2 py-1.5">{s.modality}</td>
-                                <td className="px-2 py-1.5 text-right font-mono font-bold">₹{s.amount}</td>
+                                <td className="px-2 py-1.5 text-right font-mono font-bold">
+                                  {s.paidFromWallet || s.paymentLabel
+                                    ? <span className="text-emerald-700 font-semibold">Paid from wallet</span>
+                                    : `₹${s.amount}`}
+                                </td>
                               </tr>
                             ))}
                           </tbody>

@@ -77,7 +77,7 @@ export const REPORT_SHEET_CSS = `
 .rn-sheet .center-name { font-family: system-ui, sans-serif; font-weight: 700; font-size: 14pt; line-height: 1.25; text-transform: uppercase; letter-spacing: 0.02em; }
 .rn-sheet .center-meta { font-family: system-ui, sans-serif; font-size: 9pt; color: #222; margin-top: 2px; }
 .rn-sheet .accredit { font-family: system-ui, sans-serif; font-size: 8.5pt; color: #555; margin-top: 4px; }
-.rn-sheet .pt-info { margin: 0 0 5px 0; font-family: system-ui, sans-serif; }
+.rn-sheet .pt-info { margin: 0 0 2px 0; font-family: system-ui, sans-serif; }
 .rn-sheet .pt-grid { border: 1px solid #333; }
 .rn-sheet .pt-row { display: flex; width: 100%; }
 .rn-sheet .pt-row + .pt-row { border-top: 1px solid #333; }
@@ -95,8 +95,12 @@ export const REPORT_SHEET_CSS = `
 .rn-sheet .rn-qr svg { display: block; width: 16mm; height: 16mm; }
 .rn-sheet .rn-qr-cap { margin-top: 2px; font-size: 6.5pt; line-height: 1.2; white-space: nowrap; }
 .rn-sheet .rn-note { margin-top: 4px; font-family: system-ui, sans-serif; font-size: 8pt; line-height: 1.4; color: #222; }
-.rn-sheet h2.study-title { font-family: inherit; font-size: 15pt; line-height: 1.4; font-weight: 700; text-align: center; text-transform: uppercase; text-decoration: underline; margin: 24px 0 18px; }
+.rn-sheet h2.study-title { font-family: inherit; font-size: 15pt; line-height: 1.4; font-weight: 700; text-align: center; text-transform: uppercase; text-decoration: underline; margin: 8px 0 18px; }
 .rn-sheet h3.sec { font-family: inherit; font-size: 13pt; line-height: 1.4; font-weight: 700; font-style: normal; text-decoration: underline; text-underline-offset: 2px; text-transform: uppercase; letter-spacing: normal; margin: 20px 0 8px; border: none; }
+/* Run-in Impression: "IMPRESSION:" then body text on the same line */
+.rn-sheet h3.sec.sec-run-in { float: left; margin: 20px 0.4em 0 0; }
+.rn-sheet h3.sec.sec-run-in + p.impression,
+.rn-sheet h3.sec.sec-run-in + .rn-edit.impression-editor { overflow: hidden; margin-top: 20px; margin-bottom: 0.75em; }
 .rn-sheet p.body, .rn-sheet .rn-body-copy { margin: 0 0 0.75em; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; font-size: inherit; }
 .rn-sheet .rn-body-copy { margin: 0; display: block; width: 100%; }
 .rn-sheet p.study-intro { margin: 0 0 10px; }
@@ -277,6 +281,8 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
   const lh = resolveLetterhead(payload);
   const url = payload.centerHeaderUrl || '';
   const layout = payload.reportLayout ? centerReportLayout(payload.reportLayout, lh.mode === 'none' ? 'full-page' : lh.mode, Boolean(url)) : null;
+  // Legacy centres without reportLayout keep the intro line (previous default).
+  const showStudyIntro = layout ? layout.showStudyIntro : true;
   const qr = qrMarkup(payload);
   const qrHref = payload.qrLink ? ` href="${esc(payload.qrLink)}" target="_blank" rel="noreferrer"` : '';
   const qrTag = payload.qrLink ? 'a' : 'div';
@@ -389,10 +395,10 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
     <h2 class="study-title" data-kwn data-b="title-${i}">${esc(
       payload.isPortable && !/portable/i.test(st.title || '') ? `${st.title} (PORTABLE)` : st.title
     )}</h2>
-    ${studyIntro(st.title)}
+    ${showStudyIntro ? studyIntro(st.title) : ''}
     <h3 class="sec" data-kwn>Findings:</h3>
     <p class="body findings" data-split data-b="findings-${i}" style="${esc(payload.findingsCss || '')}">${text(st.findings, '\u2014')}</p>
-    <h3 class="sec" data-kwn>Impression:</h3>
+    <h3 class="sec sec-run-in" data-kwn>Impression:</h3>
     <p class="body impression" data-split data-b="impression-${i}"><strong>${text(st.impression, '\u2014')}</strong></p>`
     )
     .join('');

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { RadiologyStore, XRayReport, formatDateDDMMYYYY, UserAccount } from '@/lib/radiology-store';
 import { ApiClient, RevenueSummary, getAccessToken, WS_BASE_URL, isPendingApproval } from '@/lib/api-client';
-import { canEditCase, canUploadCase, showCenterColumn } from '@/lib/access';
+import { canEditCase, canUploadCase, canViewCenterReports, showCenterColumn } from '@/lib/access';
 import CaseActivityPanel from '@/components/CaseActivityPanel';
 import { RowChatButton, RowEditButton } from '@/components/CaseRowButtons';
 import { toast } from '@/components/ui/Toast';
@@ -189,6 +189,11 @@ export default function DashboardOverviewPage() {
   const isDoctor = session?.role === 'DOCTOR';
 
   const handleSelectReportOption = (report: XRayReport, withHeader: boolean, bodyPart?: string, letterheadId?: string) => {
+    if (!canViewCenterReports(session)) {
+      const reason = session?.postpaidDue?.frozenReason?.trim();
+      toast.error(reason ? `Centre frozen: ${reason}` : 'Centre is frozen — viewing reports is disabled.');
+      return;
+    }
     if (!isReportReady(report, bodyPart)) {
       toast.info('This report is still pending.');
       return;

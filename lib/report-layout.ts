@@ -27,14 +27,16 @@ export interface CenterReportLayout {
   footerHeightMm: number;
   qrPosition: ReportQrPosition;
   doctorDetailsPosition: ReportHorizontalPosition;
+  /** When true, prints "PATIENT's Chest PA Radiograph shows:-" under the study title. */
+  showStudyIntro: boolean;
 }
 
 /** Defaults match resolveLetterhead's existing dimensions and placements. */
 export const REPORT_LAYOUT_DEFAULTS: Record<ReportLetterheadMode, CenterReportLayout> = {
-  header: { headerHeightMm: 42, footerHeightMm: 8, qrPosition: 'right', doctorDetailsPosition: 'left' },
-  footer: { headerHeightMm: 14, footerHeightMm: 32, qrPosition: 'right', doctorDetailsPosition: 'left' },
-  'full-page': { headerHeightMm: 48, footerHeightMm: 30, qrPosition: 'right', doctorDetailsPosition: 'left' },
-  preprinted: { headerHeightMm: 38, footerHeightMm: 22, qrPosition: 'right', doctorDetailsPosition: 'left' },
+  header: { headerHeightMm: 42, footerHeightMm: 8, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
+  footer: { headerHeightMm: 14, footerHeightMm: 32, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
+  'full-page': { headerHeightMm: 48, footerHeightMm: 30, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
+  preprinted: { headerHeightMm: 38, footerHeightMm: 22, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
 };
 
 const TEXT_LETTERHEAD_DEFAULTS: CenterReportLayout = {
@@ -42,6 +44,7 @@ const TEXT_LETTERHEAD_DEFAULTS: CenterReportLayout = {
   footerHeightMm: 16,
   qrPosition: 'right',
   doctorDetailsPosition: 'left',
+  showStudyIntro: true,
 };
 
 export function centerReportLayout(
@@ -59,5 +62,7 @@ export function centerReportLayout(
     footerHeightMm: Number.isFinite(Number(layout?.footerHeightMm)) ? Number(layout?.footerHeightMm) : defaults.footerHeightMm,
     qrPosition: layout?.qrPosition === 'left' ? 'left' : layout?.qrPosition === 'right' ? 'right' : defaults.qrPosition,
     doctorDetailsPosition: position(layout?.doctorDetailsPosition, defaults.doctorDetailsPosition),
+    // Missing / legacy layouts keep the intro line (previous default).
+    showStudyIntro: layout?.showStudyIntro !== false,
   };
 }

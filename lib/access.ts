@@ -85,8 +85,18 @@ export function canUploadCase(session: UserAccount | null | undefined): boolean 
   if (!session) return false;
   if (session.role === 'SUPER_ADMIN') return true;
   if (session.role === 'MANAGER') return managerCan(session, 'reports', 'write');
-  if (session.role === 'CENTER') return hasCenterLevel(session, 'reports', 'write');
+  if (session.role === 'CENTER') {
+    if (session.postpaidDue?.frozen) return false;
+    return hasCenterLevel(session, 'reports', 'write');
+  }
   return false;
+}
+
+/** Centre users cannot open reports while their centre is frozen (doctors unaffected). */
+export function canViewCenterReports(session: UserAccount | null | undefined): boolean {
+  if (!session) return false;
+  if (session.role === 'CENTER' && session.postpaidDue?.frozen) return false;
+  return true;
 }
 
 /** Row Edit: Super Admin, Manager (approval), centre login with Reports = write on the case's centre.

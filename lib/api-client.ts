@@ -904,11 +904,22 @@ export const ApiClient = {
     });
   },
 
-  /** Freeze/unfreeze centre. Manager: PendingApprovalResult (202). */
-  async setCenterFrozen(id: string, frozen: boolean) {
+  /** Freeze (reason required) / Activate centre. Manager: PendingApprovalResult (202). */
+  async setCenterFrozen(
+    id: string,
+    frozen: boolean,
+    opts?: { reason?: string; note?: string },
+  ) {
     return fetchJson<(RadiologyCenter & { frozenAt?: string | null }) & Partial<PendingApprovalResult>>(
       `/centers/${encodeURIComponent(id)}/freeze`,
-      { method: 'PUT', body: JSON.stringify({ frozen }) },
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          frozen,
+          reason: opts?.reason || null,
+          note: opts?.note || null,
+        }),
+      },
     );
   },
 
@@ -1207,11 +1218,33 @@ export const ApiClient = {
       body: JSON.stringify({ billingMode }),
     });
   },
-  async requestWalletTopup(centerId: string, amount: number, reference?: string) {
+  async adjustCenterWallet(centerId: string, amount: number, note: string) {
+    return fetchJson<CenterWallet & { adjusted: number; txnId: string }>(
+      `/wallet/centers/${encodeURIComponent(centerId)}/adjust`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ amount, note }),
+      },
+    );
+  },
+  async requestWalletTopup(
+    centerId: string,
+    amount: number,
+    reference?: string,
+    opts?: { purpose?: 'TOPUP' | 'INVOICE_PAYMENT'; invoiceIds?: string[] },
+  ) {
     return fetchJson<WalletTopup>(`/wallet/centers/${encodeURIComponent(centerId)}/topups`, {
       method: 'POST',
-      body: JSON.stringify({ amount, reference: reference || null }),
+      body: JSON.stringify({
+        amount,
+        reference: reference || null,
+        purpose: opts?.purpose || 'TOPUP',
+        invoiceIds: opts?.invoiceIds || null,
+      }),
     });
+  },
+  async getCenterInvoiceDue(centerId: string) {
+    return fetchJson<PostpaidDue>(`/wallet/centers/${encodeURIComponent(centerId)}/invoice-due`);
   },
   async getWalletTopups(status?: 'PENDING' | 'APPROVED' | 'REJECTED') {
     return fetchJson<WalletTopup[]>(`/wallet/topups${status ? `?status=${status}` : ''}`);
@@ -1400,6 +1433,42 @@ export interface WalletTopup {
   decidedAt?: string | null;
   note?: string | null;
   balance?: number;
+  purpose?: 'TOPUP' | 'INVOICE_PAYMENT' | string;
+  type?: 'TOPUP' | 'INVOICE_PAYMENT' | string;
+  invoiceIds?: string[];
+}
+export interface PostpaidDue {
+  centerId: string;
+  centerName?: string;
+  billingMode?: string;
+  amount: number;
+  invoiceIds: string[];
+  periods?: string[];
+  periodLabels?: string[];
+  inPaymentWindow: boolean;
+  shouldAutoFreeze?: boolean;
+  frozen: boolean;
+  frozenReason?: string | null;
+  frozenType?: string | null;
+  frozenAt?: string | null;
+  frozenBy?: string | null;
+  pendingPaymentRequest?: boolean;
+  message?: string | null;
+  upiId?: string;
+  upiName?: string;
+  collectionLabel?: string | null;
+}
+export interface WalletTransaction {
+  id: string;
+  amount: number;
+  kind: string;
+  ref: string;
+  note?: string;
+  balanceAfter: number;
+  createdAt: string;
+  caseId?: string | null;
+  patientName?: string | null;
+  patientNumber?: string | null;
 }
 export interface CenterWallet {
   centerId: string;
@@ -1415,8 +1484,11 @@ export interface CenterWallet {
   collectionAccountId?: number | null;
   collectionLabel?: string | null;
   defaultTopup: number;
+  billingModeChangedAt?: string | null;
+  residualBalance?: number;
+  notice?: string;
   topups?: WalletTopup[];
-  transactions?: { id: string; amount: number; kind: string; ref: string; note?: string; balanceAfter: number; createdAt: string }[];
+  transactions?: WalletTransaction[];
 }
 
 export interface PaymentCollectionAccount {

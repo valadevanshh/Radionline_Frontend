@@ -19,8 +19,9 @@ import {
 import ResetPasswordModal, { ResetTarget } from '@/components/ResetPasswordModal';
 import { RadiologyStore, RadiologyCenter } from '@/lib/radiology-store';
 import AddRadiologyCenterModal from '@/components/AddRadiologyCenterModal';
-import { ApiClient, CenterPricing, RateCard, apiErrorMessage, isPendingApproval } from '@/lib/api-client';
+import { ApiClient, CenterPricing, RateCard, apiErrorMessage, isPendingApproval, type AuditLogEntry } from '@/lib/api-client';
 import { useConfirm, toast } from '@/components/ui';
+import { Modal } from '@/components/ui/Modal';
 import CenterPricingModal, { formatRates } from '@/components/CenterPricingModal';
 import { managerCan } from '@/lib/access';
 
@@ -43,6 +44,7 @@ export default function RadiologyCentersPage() {
   const [editCenter, setEditCenter] = useState<RadiologyCenter | null>(null);
   const [canWrite, setCanWrite] = useState(false);
   const [canDelete, setCanDelete] = useState(false);
+  const [freezeHistory, setFreezeHistory] = useState<{ name: string; rows: AuditLogEntry[] } | null>(null);
 
   const { widths, minimums, resizeColumn, startResizing, tableWidth } = useResizableColumns({
     centerName: 260,
@@ -164,34 +166,54 @@ export default function RadiologyCentersPage() {
     loadCenters();
   };
 
+  const openFreezeHistory = async (c: RadiologyCenter) => {
+    try {
+      const rows = await ApiClient.getAuditLog({ entityType: 'center', entityId: c.id, limit: 50 });
+      const filtered = rows.filter((r) => ['FREEZE', 'ACTIVATE', 'UNFREEZE'].includes((r.action || '').toUpperCase()));
+      setFreezeHistory({ name: c.centerName, rows: filtered });
+    } catch (e) {
+      toast.error(apiErrorMessage(e, 'Could not load freeze history'));
+    }
+  };
+
   const handleFreezeCenter = async (c: RadiologyCenter) => {
     const session = RadiologyStore.getSession();
     const isManager = session?.role === 'MANAGER';
-    const freeze = !c.frozenAt;
-    const ok = await confirm({
+    const freeze = !(c.isFrozen || c.frozenAt);
+    const result = await confirm({
       title: isManager
         ? freeze
           ? 'Request freeze'
-          : 'Request unfreeze'
+          : 'Request activate'
         : freeze
           ? 'Freeze centre'
-          : 'Unfreeze centre',
+          : 'Activate centre',
       message: isManager
-        ? `This sends a ${freeze ? 'freeze' : 'unfreeze'} request to the Super Admin.`
+        ? `This sends a ${freeze ? 'freeze' : 'activate'} request to the Super Admin.`
         : freeze
-          ? `${c.centerName} users will not be able to use this centre until it is unfrozen.`
-          : `${c.centerName} will be usable again.`,
-      confirmLabel: isManager ? 'Send Request' : freeze ? 'Freeze' : 'Unfreeze',
+          ? `${c.centerName} users will not be able to upload or view reports until the centre is activated.`
+          : `${c.centerName} will be usable again (even without payment).`,
+      confirmLabel: isManager ? 'Send Request' : freeze ? 'Freeze' : 'Activate',
       variant: freeze ? 'danger' : undefined,
+      inputLabel: freeze ? 'Reason (required)' : 'Note (optional)',
+      inputPlaceholder: freeze ? 'Why is this centre being frozen?' : 'Optional note for activate',
+      inputRequired: freeze,
     });
-    if (!ok) return;
+    if (result === false) return;
+    const text = typeof result === 'string' ? result.trim() : '';
+    const reason = freeze ? text : undefined;
+    const note = !freeze ? text || undefined : undefined;
+    if (freeze && !reason) {
+      toast.error('A reason is required to freeze a centre');
+      return;
+    }
     try {
-      const res = await ApiClient.setCenterFrozen(c.id, freeze);
+      const res = await ApiClient.setCenterFrozen(c.id, freeze, { reason, note });
       if (isPendingApproval(res)) {
         toast.info(res.message || 'Request sent to the Super Admin for approval.');
         return;
       }
-      toast.success(freeze ? 'Centre frozen.' : 'Centre unfrozen.');
+      toast.success(freeze ? 'Centre frozen.' : 'Centre activated.');
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not update freeze status'));
     }
@@ -256,8 +278,11 @@ export default function RadiologyCentersPage() {
                       title={c.centerName}
                       subtitle={c.address || 'Main Location'}
                       aside={
-                        c.frozenAt ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[10px] rounded font-mono">
+                        (c.isFrozen || c.frozenAt) ? (
+                          <span
+                            title={c.frozenReason || undefined}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[10px] rounded font-mono"
+                          >
                             Frozen
                           </span>
                         ) : (
@@ -336,8 +361,8 @@ export default function RadiologyCentersPage() {
                             className="px-3 py-1.5 text-slate-700 hover:bg-sky-50 border border-slate-300 rounded-lg text-xs font-bold inline-flex items-center gap-1"
                             data-testid={`center-freeze-card-${c.id}`}
                           >
-                            {c.frozenAt ? <Sun className="w-3.5 h-3.5" /> : <Snowflake className="w-3.5 h-3.5" />}
-                            <span>{c.frozenAt ? 'Unfreeze' : 'Freeze'}</span>
+                            {(c.isFrozen || c.frozenAt) ? <Sun className="w-3.5 h-3.5" /> : <Snowflake className="w-3.5 h-3.5" />}
+                            <span>{(c.isFrozen || c.frozenAt) ? 'Activate' : 'Freeze'}</span>
                           </button>)}
                           {canDelete && (<button
                             type="button"
@@ -462,8 +487,8 @@ export default function RadiologyCentersPage() {
                           </td>
                         );
                       })()}
-                      <td title={c.frozenAt ? 'Frozen' : 'Active'} className={`p-3.5 ${RT_TABLET_HIDE}`}>
-                        {c.frozenAt ? (
+                      <td title={(c.isFrozen || c.frozenAt) ? (c.frozenReason || 'Frozen') : 'Active'} className={`p-3.5 ${RT_TABLET_HIDE}`}>
+                        {(c.isFrozen || c.frozenAt) ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[10px] rounded font-mono" data-testid={`center-frozen-${c.id}`}>
                             <Snowflake className="w-3 h-3" />
                             <span>Frozen</span>
@@ -511,15 +536,26 @@ export default function RadiologyCentersPage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </button>)}
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => openFreezeHistory(c)}
+                            className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer rounded hover:bg-slate-50 text-[10px] font-bold"
+                            title="Freeze / activate history"
+                            data-testid={`center-freeze-history-${c.id}`}
+                          >
+                            Hist
+                          </button>
+                        )}
                         {canWrite && (<button
                           type="button"
                           onClick={() => handleFreezeCenter(c)}
                           className="p-1.5 text-slate-400 hover:text-sky-700 transition-colors cursor-pointer rounded hover:bg-sky-50"
-                          title={c.frozenAt ? 'Unfreeze centre' : 'Freeze centre'}
-                          aria-label={`${c.frozenAt ? 'Unfreeze' : 'Freeze'} ${c.centerName}`}
+                          title={(c.isFrozen || c.frozenAt) ? 'Activate centre' : 'Freeze centre'}
+                          aria-label={`${(c.isFrozen || c.frozenAt) ? 'Activate' : 'Freeze'} ${c.centerName}`}
                           data-testid={`center-freeze-${c.id}`}
                         >
-                          {c.frozenAt ? <Sun className="w-4 h-4" /> : <Snowflake className="w-4 h-4" />}
+                          {(c.isFrozen || c.frozenAt) ? <Sun className="w-4 h-4" /> : <Snowflake className="w-4 h-4" />}
                         </button>)}
                         {canDelete && (<button
                           type="button"
@@ -586,6 +622,27 @@ export default function RadiologyCentersPage() {
         initial={editCenter}
       />
       <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} />
+      <Modal
+        open={!!freezeHistory}
+        onClose={() => setFreezeHistory(null)}
+        title={freezeHistory ? `Freeze history · ${freezeHistory.name}` : 'Freeze history'}
+        size="md"
+      >
+        {!freezeHistory?.rows?.length ? (
+          <p className="text-xs text-slate-500 italic">No freeze / activate events yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 text-xs" data-testid="center-freeze-history">
+            {freezeHistory.rows.map((r) => (
+              <li key={r.id} className="py-2 flex flex-wrap gap-x-3 gap-y-0.5">
+                <span className="font-mono text-slate-500">{new Date(r.at).toLocaleString('en-IN')}</span>
+                <span className="font-bold text-slate-800">{r.action}</span>
+                <span className="text-slate-600">{r.actorName || 'system'}</span>
+                {r.note ? <span className="basis-full text-slate-500">{r.note}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
     </div>
   );
 }

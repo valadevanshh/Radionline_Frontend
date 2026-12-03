@@ -61,6 +61,22 @@ export interface UserAccount {
   canManageCenterUsers?: boolean;
   /** Manager only: pages the Super Admin granted (read / write / delete). */
   managerPermissions?: Record<'reports' | 'doctors' | 'centers', { read: boolean; write: boolean; delete: boolean }> | null;
+  /** Centre login: postpaid past-month due + freeze (from /auth/me). */
+  postpaidDue?: {
+    centerId?: string;
+    amount?: number;
+    invoiceIds?: string[];
+    periodLabels?: string[];
+    inPaymentWindow?: boolean;
+    frozen?: boolean;
+    frozenReason?: string | null;
+    frozenType?: string | null;
+    pendingPaymentRequest?: boolean;
+    message?: string | null;
+    upiId?: string;
+    upiName?: string;
+    collectionLabel?: string | null;
+  } | null;
 }
 
 export interface Doctor {
@@ -110,6 +126,10 @@ export interface RadiologyCenter {
   createdAt: string;
   /** ISO timestamp when frozen; null/undefined = active */
   frozenAt?: string | null;
+  isFrozen?: boolean | null;
+  frozenReason?: string | null;
+  frozenType?: string | null;
+  frozenBy?: string | null;
 }
 
 export interface StudyReportInfo {
