@@ -97,12 +97,12 @@ export const REPORT_SHEET_CSS = `
 .rn-sheet .rn-note { margin-top: 4px; font-family: system-ui, sans-serif; font-size: 8pt; line-height: 1.4; color: #222; }
 .rn-sheet h2.study-title { font-family: inherit; font-size: 15pt; line-height: 1.4; font-weight: 700; text-align: center; text-transform: uppercase; text-decoration: underline; margin: 8px 0 18px; }
 .rn-sheet h3.sec { font-family: inherit; font-size: 13pt; line-height: 1.4; font-weight: 700; font-style: normal; text-decoration: underline; text-underline-offset: 2px; text-transform: uppercase; letter-spacing: normal; margin: 20px 0 8px; border: none; }
-/* Run-in Impression: "IMPRESSION:" then body text on the same line */
-.rn-sheet h3.sec.sec-run-in { float: left; margin: 20px 0.4em 0 0; }
+.rn-sheet h3.sec.sec-run-in { float: left; margin: 0 0.4em 0 0; padding: 0; line-height: 1.6; font-size: 13pt; white-space: nowrap; }
 .rn-sheet h3.sec.sec-run-in + p.impression,
-.rn-sheet h3.sec.sec-run-in + .rn-edit.impression-editor { overflow: hidden; margin-top: 20px; margin-bottom: 0.75em; }
+.rn-sheet h3.sec.sec-run-in + .rn-edit.impression-editor { margin-top: 0; margin-bottom: 0.75em; }
 .rn-sheet p.body, .rn-sheet .rn-body-copy { margin: 0 0 0.75em; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; font-size: inherit; }
 .rn-sheet .rn-body-copy { margin: 0; display: block; width: 100%; }
+.rn-sheet p.findings { margin-bottom: 20px; }
 .rn-sheet p.study-intro { margin: 0 0 10px; }
 .rn-sheet p.findings, .rn-sheet p.impression { border: none !important; outline: none !important; background: transparent !important; padding: 0 !important; }
 .rn-sheet .study { margin-bottom: 8px; }
@@ -286,8 +286,9 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
   const qr = qrMarkup(payload);
   const qrHref = payload.qrLink ? ` href="${esc(payload.qrLink)}" target="_blank" rel="noreferrer"` : '';
   const qrTag = payload.qrLink ? 'a' : 'div';
-  const text = (s: string | undefined | null, fallback: string) => {
+  const text = (s: string | undefined | null, fallback: string, trim = false) => {
     let v = String(s ?? '').replace(/\r\n?/g, '\n');
+    if (trim && !opts.editorText) v = v.replace(/^[\s\u00a0\u200b\ufeff]+|[\s\u00a0\u200b\ufeff]+$/g, '');
     if (!v.trim() && !opts.editorText) v = '';
     // Editor mode: keep empty findings/impression truly empty (no em-dash placeholder),
     // so selecting a template remeasures against real text instead of a 1-char stub.
@@ -399,7 +400,7 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
     <h3 class="sec" data-kwn>Findings:</h3>
     <p class="body findings" data-split data-b="findings-${i}" style="${esc(payload.findingsCss || '')}">${text(st.findings, '\u2014')}</p>
     <h3 class="sec sec-run-in" data-kwn>Impression:</h3>
-    <p class="body impression" data-split data-b="impression-${i}"><strong>${text(st.impression, '\u2014')}</strong></p>`
+    <p class="body impression" data-split data-b="impression-${i}"><strong>${text(st.impression, '\u2014', true)}</strong></p>`
     )
     .join('');
 
