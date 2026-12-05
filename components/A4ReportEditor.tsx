@@ -31,7 +31,8 @@ const EDITOR_PAGES_CSS = `
 .rn-page .rn-edit.impression-editor:empty { min-height: 2.6em; }
 .rn-page h3.sec.sec-run-in { float: left; margin: 0 0.4em 0 0; padding: 0; line-height: 1.6; font-size: 13pt; white-space: nowrap; }
 .rn-page h3.sec.sec-run-in + .rn-edit.impression-editor { margin-top: 0; margin-bottom: 0.75em; }
-.rn-page h3.sec.sec-run-in + .rn-edit.impression-editor textarea { text-indent: var(--imp-indent, 0px); }
+.rn-page h3.sec.sec-run-in + .rn-edit.impression-editor textarea,
+.rn-page h3.sec.sec-run-in + .rn-edit.impression-editor [aria-hidden="true"] { text-indent: var(--imp-indent, 0px); }
 .rn-page .rn-edit.findings-editor { margin-bottom: 20px; }
 .rn-page textarea, .rn-page input[type="text"] { font: inherit; letter-spacing: inherit; padding: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .rn-page textarea { display: block; vertical-align: top; }
