@@ -82,6 +82,7 @@ const SHEET_FONT_STACKS: Record<string, string> = {
   'font-mono': 'ui-monospace, Menlo, Consolas, monospace',
 };
 const SHEET_FONT_PT: Record<string, number> = { 'text-xs': 11, 'text-sm': 13, 'text-base': 15 };
+import { reportImageUrls } from '@/lib/report-images';
 import { ApiClient, resolveMediaUrl, apiErrorMessage, publicReportLink, getAccessToken, WS_BASE_URL, type ImageAnnotation } from '@/lib/api-client';
 import { canWriteTemplates } from '@/lib/access';
 import {
@@ -1838,6 +1839,10 @@ export default function DicomViewerModal({
     ? Math.min(1, Math.max(0.2, (pageViewportW - 2 * sheetGutterPx) / sheetWidthPx))
     : 1;
 
+  // "Add image in report": this study's image(s), printed after the report text
+  const sheetStudyImages = reportImageUrls(activeStudyInfo, (report?.studies || []).length > 1 ? null : report?.uploadedImages);
+  const sheetStudyImagesKey = sheetStudyImages.join('|');
+
   const buildPrintPayload = (forScreen = false): PrintReportPayload => {
     // Same title / technique / text as the on-screen A4 pages
     const currentPart = sheetActivePart;
@@ -1871,6 +1876,7 @@ export default function DicomViewerModal({
       studyParts: currentPart,
       clinicalHistory: (report?.clinicalNotes || '').trim(),
       keyImageUrls: [],
+      studyImages: sheetStudyImages,
       studies,
       doctorName,
       doctorDegree,
@@ -1929,6 +1935,7 @@ export default function DicomViewerModal({
       report?.isPortable,
       centerRecord?.letterheadMode,
       centerRecord?.reportLayout,
+      sheetStudyImagesKey,
       frozenSigner?.signatureScale,
       reportingDoctorRecord?.signatureScale,
       activeStudyInfo?.id,

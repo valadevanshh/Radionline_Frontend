@@ -10,6 +10,7 @@ import PaginatedReport from '@/components/PaginatedReport';
 import { ApiClient, publicReportLink, resolveMediaUrl } from '@/lib/api-client';
 import { usableSignatureUrl } from '@/components/DoctorSignatureForm';
 import { centerLetterheads } from '@/lib/report-layout';
+import { reportImageUrls } from '@/lib/report-images';
 
 interface ReportPreviewModalProps {
   isOpen: boolean;
@@ -150,6 +151,8 @@ export default function ReportPreviewModal({
     reportedAt: activeStudy?.signedAt ? formatDateDDMMYYYY(activeStudy.signedAt) : formatDateDDMMYYYY(report.studyDate),
     reportId: shortReportId(activeStudy?.id || report.id),
     isPortable: !!report.isPortable,
+    // Extra page(s) after the report when the centre enabled "Add image in report"
+    studyImages: reportImageUrls(activeStudy, (report.studies || []).length > 1 ? null : report.uploadedImages),
   };
 
   const handlePrint = () => {

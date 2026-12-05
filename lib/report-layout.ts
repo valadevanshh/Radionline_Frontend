@@ -29,14 +29,16 @@ export interface CenterReportLayout {
   doctorDetailsPosition: ReportHorizontalPosition;
   /** When true, prints "PATIENT's Chest PA Radiograph shows:-" under the study title. */
   showStudyIntro: boolean;
+  /** When true, the study image(s) are printed on extra page(s) after the report text. Default false. */
+  showImagesInReport: boolean;
 }
 
 /** Defaults match resolveLetterhead's existing dimensions and placements. */
 export const REPORT_LAYOUT_DEFAULTS: Record<ReportLetterheadMode, CenterReportLayout> = {
-  header: { headerHeightMm: 42, footerHeightMm: 8, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
-  footer: { headerHeightMm: 14, footerHeightMm: 32, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
-  'full-page': { headerHeightMm: 48, footerHeightMm: 30, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
-  preprinted: { headerHeightMm: 38, footerHeightMm: 22, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true },
+  header: { headerHeightMm: 42, footerHeightMm: 8, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true, showImagesInReport: false },
+  footer: { headerHeightMm: 14, footerHeightMm: 32, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true, showImagesInReport: false },
+  'full-page': { headerHeightMm: 48, footerHeightMm: 30, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true, showImagesInReport: false },
+  preprinted: { headerHeightMm: 38, footerHeightMm: 22, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true, showImagesInReport: false },
 };
 
 const TEXT_LETTERHEAD_DEFAULTS: CenterReportLayout = {
@@ -45,6 +47,7 @@ const TEXT_LETTERHEAD_DEFAULTS: CenterReportLayout = {
   qrPosition: 'right',
   doctorDetailsPosition: 'left',
   showStudyIntro: true,
+  showImagesInReport: false,
 };
 
 export function centerReportLayout(
@@ -64,5 +67,7 @@ export function centerReportLayout(
     doctorDetailsPosition: position(layout?.doctorDetailsPosition, defaults.doctorDetailsPosition),
     // Missing / legacy layouts keep the intro line (previous default).
     showStudyIntro: layout?.showStudyIntro !== false,
+    // Opt-in: only an explicit true adds image pages (missing / legacy layouts stay unchanged).
+    showImagesInReport: layout?.showImagesInReport === true,
   };
 }

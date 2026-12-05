@@ -6,6 +6,7 @@
  *   [data-rn="foot-normal"]  footer of every page but the last (QR code + "n of N pages")
  *   [data-rn="foot-last"]    footer of the last page (QR + doctor block + "N of N pages")
  *   [data-rn="flow"]         the report body as a flat list of blocks
+ *   [data-rn="images"]       optional: one <figure> per study image, each placed on its own page after the report
  * rnPaginate() clones the page shell as many times as needed and moves the blocks into the
  * content boxes, measuring as it goes: text paragraphs ([data-split]) are split between lines,
  * headings ([data-kwn]) are kept with the block after them, everything else moves whole.
@@ -33,6 +34,10 @@ export const REPORT_PAGES_CSS = `
 /* Header artwork occupies the first 42 mm; leave only a 2 mm gap below it. */
 .rn-page[data-letterhead="header"] .rn-page-content { padding-top: 2mm; }
 .rn-page .rn-page-foot { flex: none; }
+/* "Add image in report": one image per page, scaled to fit inside the margins */
+.rn-page .rn-imgpage { display: flex; flex-direction: column; align-items: center; width: 100%; max-height: 100%; margin: 0; overflow: hidden; }
+.rn-page .rn-imgpage img { flex: 1 1 0; min-height: 0; width: 100%; max-width: 100%; object-fit: contain; object-position: center center; }
+.rn-page .rn-imgpage figcaption { flex: none; padding-top: 4px; font-family: system-ui, sans-serif; font-size: 8pt; color: #555; text-align: center; }
 .rn-sheet .rn-first { margin-top: 0 !important; }
 .rn-sheet .rn-split-head { margin-bottom: 0 !important; }
 .rn-sheet p.clinical-body { margin-bottom: 12px; }
@@ -279,6 +284,21 @@ export function rnPaginate(src: HTMLElement, out: HTMLElement): number {
     var from = pages.length;
     fill(rest, true, pages);
     for (var q = from; q < pages.length - 1; q++) setFoot(pages[q], false);
+  }
+  // "Add image in report": one extra page per image after the report text and its doctor block
+  var imgHost = src.querySelector('[data-rn="images"]') as HTMLElement | null;
+  if (imgHost) {
+    for (var im = 0; im < imgHost.children.length; im++) {
+      var ipage = newPage(false);
+      pages.push(ipage);
+      ipage.setAttribute('data-images', '1');
+      var ic = contentOf(ipage);
+      var fig = imgHost.children[im].cloneNode(true) as HTMLElement;
+      ic.appendChild(fig);
+      var cs = doc.defaultView ? doc.defaultView.getComputedStyle(ic) : null;
+      var room = ic.clientHeight - (cs ? parseFloat(cs.paddingTop) || 0 : 0);
+      if (room > 0) fig.style.height = Math.floor(room) + 'px';
+    }
   }
   for (var p = 0; p < pages.length; p++) {
     markFirst(contentOf(pages[p]));

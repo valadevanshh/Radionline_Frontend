@@ -40,6 +40,11 @@ export type PrintReportPayload = {
   studyParts: string;
   clinicalHistory: string;
   keyImageUrls?: string[];
+  /**
+   * Absolute URLs of the study image(s). Printed on extra pages after the report text, one image
+   * per page, only when the centre's reportLayout.showImagesInReport is true.
+   */
+  studyImages?: string[];
   studies: PrintStudyBlock[];
   doctorName: string;
   doctorDegree?: string;
@@ -283,6 +288,8 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
   const layout = payload.reportLayout ? centerReportLayout(payload.reportLayout, lh.mode === 'none' ? 'full-page' : lh.mode, Boolean(url)) : null;
   // Legacy centres without reportLayout keep the intro line (previous default).
   const showStudyIntro = layout ? layout.showStudyIntro : true;
+  // "Add image in report": opt-in per centre (off for legacy centres without reportLayout).
+  const imageUrls = layout && layout.showImagesInReport ? (payload.studyImages || []).filter((u) => typeof u === 'string' && u.trim()) : [];
   const qr = qrMarkup(payload);
   const qrHref = payload.qrLink ? ` href="${esc(payload.qrLink)}" target="_blank" rel="noreferrer"` : '';
   const qrTag = payload.qrLink ? 'a' : 'div';
@@ -419,7 +426,23 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
     ${studies}
   </div>`;
 
-  return `<div class="rn-src" data-rn="src" style="display:none">${page}${footNormal}${footLast}${flow}</div>`;
+  // One page per image after the report text (see rnPaginate): same letterhead / margins / footer.
+  const imageCaption = [payload.patientName, payload.patientId && payload.patientId !== '\u2014' ? `ID ${payload.patientId}` : '', payload.studyParts]
+    .map((x) => String(x || '').trim())
+    .filter(Boolean)
+    .join(' \u00b7 ');
+  const imagePages = imageUrls.length
+    ? `<div data-rn="images">${imageUrls
+        .map(
+          (u, i) => `<figure class="rn-imgpage" data-testid="report-image-page">
+      <img src="${esc(u)}" alt="Study image ${i + 1}" />
+      <figcaption>${esc(imageCaption)}${imageCaption ? ' \u2014 ' : ''}Image ${i + 1} of ${imageUrls.length}</figcaption>
+    </figure>`
+        )
+        .join('')}</div>`
+    : '';
+
+  return `<div class="rn-src" data-rn="src" style="display:none">${page}${footNormal}${footLast}${flow}${imagePages}</div>`;
 }
 
 export function buildReportPrintHtml(payload: PrintReportPayload, docTitle: string): string {
@@ -568,7 +591,8 @@ export function printReportElement(
       console.error('Report pagination failed:', err);
     }
     waitForImages(doc, () => setTimeout(trigger, 150));
-    setTimeout(trigger, 4000); // safety
+    // Study images can be several MB: give them longer before printing without them.
+    setTimeout(trigger, payload.reportLayout?.showImagesInReport && payload.studyImages?.length ? 30000 : 4000); // safety
   });
 }
 

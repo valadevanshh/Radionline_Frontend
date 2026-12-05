@@ -98,6 +98,31 @@ function AllPatientReportsContent() {
   const searchParams = useSearchParams();
   const reportIdParam = searchParams.get('reportId') || searchParams.get('id');
   const searchParam = searchParams.get('search') || searchParams.get('patientNo') || searchParams.get('patientNumber');
+  // Filters coming from the dashboard cards/charts: ?status=OPEN|Completed&urgent=1&from=YYYY-MM-DD&to=YYYY-MM-DD&center=
+  const isoParam = (k: string) => {
+    const v = searchParams.get(k) || '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  };
+  const linkStatus = ['OPEN', 'Completed'].includes(searchParams.get('status') || '') ? (searchParams.get('status') as string) : '';
+  const linkUrgent = searchParams.get('urgent') === '1';
+  const linkFrom = isoParam('from');
+  const linkTo = isoParam('to');
+  const linkCenterId = (searchParams.get('center') || searchParams.get('centerId') || '').trim();
+  const linkFilter = {
+    status: linkStatus || undefined,
+    isUrgent: linkUrgent ? true : undefined,
+    fromDate: linkFrom || undefined,
+    toDate: linkTo || undefined,
+    centerId: linkCenterId && linkCenterId !== 'ALL' ? linkCenterId : undefined,
+  };
+  const hasLinkFilter = Boolean(linkStatus || linkUrgent || linkFrom || linkTo || linkFilter.centerId);
+  const linkFilterLabel = [
+    linkUrgent ? 'Urgent' : '',
+    linkStatus === 'OPEN' ? 'Pending' : linkStatus === 'Completed' ? 'Signed' : '',
+    linkFrom || linkTo
+      ? [linkFrom, linkTo].filter(Boolean).map((d) => d.split('-').reverse().join('-')).filter((d, i, a) => a.indexOf(d) === i).join(' \u2192 ')
+      : '',
+  ].filter(Boolean).join(' \u00b7 ');
   const [reports, setReports] = useState<XRayReport[]>([]);
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(100);
@@ -188,16 +213,18 @@ function AllPatientReportsContent() {
           pageSize: targetPageSize,
           search: searchTerm,
           gender: filterGender !== 'ALL' ? filterGender : undefined,
-          centerId: filterCenterId !== 'ALL' ? filterCenterId : undefined,
           doctorId: filterDoctorId !== 'ALL' ? filterDoctorId : undefined,
           bodyPart: filterBodyPart !== 'ALL' ? filterBodyPart : undefined,
+          ...linkFilter,
+          centerId: filterCenterId !== 'ALL' ? filterCenterId : linkFilter.centerId,
         }),
         ApiClient.getReportsStats({
           search: searchTerm,
           gender: filterGender !== 'ALL' ? filterGender : undefined,
-          centerId: filterCenterId !== 'ALL' ? filterCenterId : undefined,
           doctorId: filterDoctorId !== 'ALL' ? filterDoctorId : undefined,
           bodyPart: filterBodyPart !== 'ALL' ? filterBodyPart : undefined,
+          ...linkFilter,
+          centerId: filterCenterId !== 'ALL' ? filterCenterId : linkFilter.centerId,
         }),
       ]);
       // Discard stale responses if a newer request was dispatched
@@ -218,7 +245,8 @@ function AllPatientReportsContent() {
       const msg = err?.message || err?.detail || 'Failed to load reports from server.';
       toast.error(msg);
     }
-  }, [page, pageSize, debouncedSearch, filterGender, filterCenterId, filterDoctorId, filterBodyPart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pageSize, debouncedSearch, filterGender, filterCenterId, filterDoctorId, filterBodyPart, linkStatus, linkUrgent, linkFrom, linkTo, linkCenterId]);
 
   const loadStoreData = async () => {
     try {
@@ -250,7 +278,7 @@ function AllPatientReportsContent() {
       return;
     }
     setPage(1);
-  }, [debouncedSearch, filterGender, filterCenterId, filterDoctorId, filterBodyPart]);
+  }, [debouncedSearch, filterGender, filterCenterId, filterDoctorId, filterBodyPart, linkStatus, linkUrgent, linkFrom, linkTo, linkCenterId]);
 
   useEffect(() => {
     loadStoreData();
@@ -445,9 +473,10 @@ function AllPatientReportsContent() {
         const allItems = await ApiClient.exportReports({
           search: searchTerm,
           gender: filterGender !== 'ALL' ? filterGender : undefined,
-          centerId: filterCenterId !== 'ALL' ? filterCenterId : undefined,
           doctorId: filterDoctorId !== 'ALL' ? filterDoctorId : undefined,
           bodyPart: filterBodyPart !== 'ALL' ? filterBodyPart : undefined,
+          ...linkFilter,
+          centerId: filterCenterId !== 'ALL' ? filterCenterId : linkFilter.centerId,
         });
         if (!allItems.length) {
           toast.error('No matching reports found to print.');
@@ -551,6 +580,20 @@ function AllPatientReportsContent() {
       {session?.role === 'CENTER' && (session.centerId || session.centers?.[0]?.centerId) && (
         <div className="px-3 pt-2">
           <WalletCard variant="banner" centerId={session.centerId || session.centers?.[0]?.centerId} />
+        </div>
+      )}
+
+      {hasLinkFilter && (
+        <div className="bg-sky-50 border-b border-sky-100 px-3 sm:px-4 py-1.5 flex items-center gap-2 text-xs shrink-0" data-testid="link-filter-chip">
+          <span className="text-slate-500">Filtered:</span>
+          <span className="font-semibold text-slate-800">{[centers.find((c) => c.id === linkFilter.centerId)?.centerName || (linkFilter.centerId ? 'Centre' : ''), linkFilterLabel].filter(Boolean).join(' \u00b7 ')}</span>
+          <button
+            type="button"
+            onClick={() => router.replace('/dashboard/all-reports')}
+            className="ml-1 rounded-md border border-sky-200 bg-white px-2 py-0.5 font-semibold text-[#009ef7] hover:bg-sky-100"
+          >
+            Clear
+          </button>
         </div>
       )}
 

@@ -4,6 +4,7 @@ import { formatAgeShort } from '@/lib/age-format';
 import React, { useState, useEffect } from 'react';
 import { X, Check, FileSignature, ShieldCheck, Stethoscope, Printer, BookmarkPlus, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { XRayReport, Doctor, RadiologyStore, RadiologyCenter, formatDateDDMMYYYY } from '@/lib/radiology-store';
+import { reportImageUrls } from '@/lib/report-images';
 import { printReportElement, type PrintReportPayload, formatReportAge, shortReportId } from '@/lib/print-helper';
 import { MODALITY_OPTIONS } from '@/lib/radiology-templates';
 import { ApiClient, apiErrorMessage, resolveMediaUrl } from '@/lib/api-client';
@@ -314,6 +315,7 @@ export default function ReviewSignReportModal({
                     reportId: shortReportId(report.studies?.[0]?.id || report.id),
                     isPortable: !!report.isPortable,
                     withHeader: hasHeader,
+                    studyImages: reportImageUrls({ images: (report.studies || []).flatMap((s) => s.images || []) }, report.uploadedImages),
                   };
                   printReportElement(null, `Radiology Case Review - ${formatReportPatientId(report.centerPatientId)}`, payload);
                 }}

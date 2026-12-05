@@ -63,3 +63,40 @@ test('report patient identifiers are escaped when printed', async () => {
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
   assert.ok(!html.includes('<img src=x'));
 });
+
+test('Add image in report is off unless the centre turns it on', async () => {
+  const { centerReportLayout } = await import('./report-layout');
+  assert.equal(centerReportLayout().showImagesInReport, false);
+  assert.equal(centerReportLayout({ headerHeightMm: 30 } as never).showImagesInReport, false);
+  assert.equal(centerReportLayout({ showImagesInReport: false } as never).showImagesInReport, false);
+  assert.equal(centerReportLayout({ showImagesInReport: 'yes' } as never).showImagesInReport, false);
+  assert.equal(centerReportLayout({ showImagesInReport: true } as never).showImagesInReport, true);
+});
+
+test('image pages are added only when enabled and images exist', () => {
+  const layout = { headerHeightMm: 40, footerHeightMm: 25, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true } as const;
+  const images = ['https://x.test/api/files/2026/12/05/a.jpg', 'https://x.test/api/files/2026/12/05/b.jpg'];
+  const count = (html: string) => (html.match(/class="rn-imgpage"/g) || []).length;
+  const base = { ...signaturePayload, studyImages: images };
+  // off: legacy centre (no layout), layout without the flag, flag false
+  assert.equal(count(buildReportSourceHtml(base)), 0);
+  assert.equal(count(buildReportSourceHtml({ ...base, reportLayout: { ...layout, showImagesInReport: false } })), 0);
+  assert.ok(!buildReportSourceHtml({ ...base, reportLayout: { ...layout, showImagesInReport: false } }).includes('data-rn="images"'));
+  // on, no images
+  assert.equal(count(buildReportSourceHtml({ ...signaturePayload, reportLayout: { ...layout, showImagesInReport: true } })), 0);
+  // on, two images -> two figures, in order, with caption
+  const on = buildReportSourceHtml({ ...base, reportLayout: { ...layout, showImagesInReport: true } });
+  assert.equal(count(on), 2);
+  assert.ok(on.indexOf(images[0]) < on.indexOf(images[1]));
+  assert.ok(on.includes('Image 2 of 2'));
+});
+
+test('image URLs are escaped and PDF / DICOM entries are skipped', async () => {
+  const { reportImageUrls } = await import('./report-images');
+  assert.deepEqual(reportImageUrls({ images: ['2026/12/05/a.jpg', '2026/12/05/a.jpg', 'x/y.pdf', 'x/z.DCM?v=1'] }).length, 1);
+  assert.ok(reportImageUrls({ images: [] }, ['https://x.test/api/files/b.png'])[0].endsWith('/api/files/b.png'));
+  assert.deepEqual(reportImageUrls(null, null), []);
+  const layout = { headerHeightMm: 40, footerHeightMm: 25, qrPosition: 'right', doctorDetailsPosition: 'left', showStudyIntro: true, showImagesInReport: true } as const;
+  const html = buildReportSourceHtml({ ...signaturePayload, reportLayout: layout, studyImages: ['https://x.test/a.jpg" onerror="alert(1)'] });
+  assert.ok(!html.includes('" onerror="alert(1)'));
+});

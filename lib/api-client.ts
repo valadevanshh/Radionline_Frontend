@@ -232,6 +232,22 @@ export interface PendingApproval {
   reviewedBy?: string;
 }
 
+/** GET /reports/dashboard: aggregates for one IST date range (by study date), scoped to the login. */
+export interface DashboardData {
+  range: { from: string; to: string; days: number; bucket: 'day' | 'week' | 'month'; today: string };
+  totals: {
+    total: number; completed: number; pending: number; in_review: number; unclaimed: number;
+    urgent_open: number; urgent: number; portable: number; today: number;
+  };
+  series: { key: string; label: string; from: string; to: string; n: number }[];
+  centres: { id: string; name: string; pending: number; signed: number; total: number }[];
+  centreCount: number;
+  bodyParts: { name: string; n: number }[];
+  doctorCount: number;
+  /** Super Admin only: invoice totals for the billing months the range touches */
+  revenue: { fromPeriod: string; toPeriod: string; centerBilling: number; doctorPayouts: number; net: number; currency: string } | null;
+}
+
 export interface RevenueSummary {
   currency: string;
   currentPeriod: string;
@@ -569,6 +585,11 @@ export const ApiClient = {
       today?: number;
       doctorCount: number;
     }>(`/reports/stats${qs ? `?${qs}` : ''}`);
+  },
+
+  async getDashboard(from: string, to: string) {
+    const q = new URLSearchParams({ from_date: from, to_date: to });
+    return fetchJson<DashboardData>(`/reports/dashboard?${q.toString()}`);
   },
 
   async exportReports(params?: {

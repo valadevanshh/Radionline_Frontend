@@ -361,6 +361,23 @@ export default function CenterInfoProfilePage() {
                       </span>
                     </span>
                   </label>
+                  <label
+                    className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer"
+                    data-testid="show-images-in-report-toggle"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-[#009ef7]"
+                      checked={reportLayout.showImagesInReport}
+                      onChange={(e) => setReportLayout((v) => ({ ...v, showImagesInReport: e.target.checked }))}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-slate-800">Add image in report</span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+                        Prints the study image(s) on a new page after the report ends (one image per page).
+                      </span>
+                    </span>
+                  </label>
                 </fieldset>
 
                 <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">
