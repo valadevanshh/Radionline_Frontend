@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { X, Printer, CheckCircle, AlertTriangle } from 'lucide-react';
 import { XRayReport, RadiologyStore, RadiologyCenter, formatDateDDMMYYYY } from '@/lib/radiology-store';
 import { formatReportPatientId } from '@/lib/report-patient-id';
-import { printReportElement, type PrintReportPayload, formatReportAge, shortReportId } from '@/lib/print-helper';
+import { printReportElement, type PrintReportPayload, formatReportAge, shortReportId, buildReportDownloadTitle } from '@/lib/print-helper';
 import PaginatedReport from '@/components/PaginatedReport';
 import { ApiClient, publicReportLink, resolveMediaUrl } from '@/lib/api-client';
 import { usableSignatureUrl } from '@/components/DoctorSignatureForm';
@@ -159,7 +159,13 @@ export default function ReportPreviewModal({
     const qrSvg = verificationUrl
       ? document.querySelector('[data-testid="report-preview-pages"] [data-rn-qr] svg')?.outerHTML || ''
       : '';
-    printReportElement(null, `X-Ray Report - ${formatReportPatientId(report.centerPatientId)} (${activeBodyPart})`, {
+    const docTitle = buildReportDownloadTitle({
+      patientName: report.fullName,
+      gender: report.gender,
+      modality: activeStudy?.modality || report.modality || 'X-Ray',
+      bodyPart: activeBodyPart,
+    });
+    printReportElement(null, docTitle, {
       ...payload,
       qrSvg,
       qrLink: verificationUrl || undefined,

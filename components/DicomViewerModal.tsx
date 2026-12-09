@@ -68,7 +68,7 @@ import { formatPatientDisplayId } from '@/lib/uuid';
 import { formatReportPatientId } from '@/lib/report-patient-id';
 import { AUTOCOMPLETE_SUGGESTIONS } from '@/lib/radiology-autocomplete';
 import { STUDY_MODALITY_OPTIONS } from '@/components/NewXRayReportModal';
-import { printReportElement, type PrintReportPayload, A4_PAGE, formatReportAge, shortReportId } from '@/lib/print-helper';
+import { printReportElement, type PrintReportPayload, A4_PAGE, formatReportAge, shortReportId, buildReportDownloadTitle } from '@/lib/print-helper';
 import { usableSignatureUrl } from '@/components/DoctorSignatureForm';
 import ReportTemplateModal from '@/components/ReportTemplateModal';
 import A4ReportEditor from '@/components/A4ReportEditor';
@@ -93,6 +93,7 @@ import {
   templatesForStudyPicker,
   writeActivePartText,
 } from '@/lib/template-match';
+import { stripImpressionBullets } from '@/lib/impression-text';
 import { downloadImage, useImageContextMenu } from '@/components/ui/ImageContextMenu';
 
 interface DicomViewerModalProps {
@@ -637,13 +638,14 @@ export default function DicomViewerModal({
         setActiveBodyPartIdx(0);
         setReportTitle('X-RAY EXAMINATION');
         setFindingText(saved.hasSavedDraft ? (report.findings || '') : '');
-        setImpressionText(saved.hasSavedDraft ? (report.impression || '') : '');
+        setImpressionText(stripImpressionBullets(saved.hasSavedDraft ? (report.impression || '') : ''));
         setSelectedTemplateId('blank');
         return;
       }
 
       setBodyPartReports(saved.findings);
-      setBodyPartImpressions(saved.impressions);
+      const loadedImpressions = Object.fromEntries(Object.entries(saved.impressions).map(([k, v]) => [k, stripImpressionBullets(v)]));
+      setBodyPartImpressions(loadedImpressions);
 
       const caseStudies = report.studies || [];
       const firstOpenIdx = parts.findIndex((bp, i) => {
@@ -656,7 +658,7 @@ export default function DicomViewerModal({
       const firstPart = parts[startIdx];
       setReportTitle(caseStudies.find((study) => study.bodyPart === firstPart)?.title || `X-RAY ${firstPart.toUpperCase()} EXAMINATION`);
       setFindingText(saved.findings[firstPart] || '');
-      setImpressionText(saved.impressions[firstPart] || '');
+      setImpressionText(loadedImpressions[firstPart] || '');
       setSelectedTemplateId('blank');
     };
 
@@ -1944,11 +1946,24 @@ export default function DicomViewerModal({
 
   const handlePrintCurrentStudy = () => {
     const payload = buildPrintPayload();
-    const safe = (s: string) => (s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
     const part = report?.bodyParts?.[activeBodyPartIdx] || 'STUDY';
-    const docTitle = `${safe(patientName)}_${safe(reportPatientId)}_${safe(part)}`;
+    const docTitle = buildReportDownloadTitle({
+      patientName,
+      gender: report?.gender,
+      modality: studyModality || 'X-Ray',
+      bodyPart: part,
+    });
     printReportElement(null, docTitle, payload);
   };
+
+  const seriesImageDownloadName = (series: (typeof seriesList)[number] | undefined, idx: number) =>
+    buildReportDownloadTitle({
+      patientName: report?.fullName || patientName,
+      gender: report?.gender,
+      modality: report?.modality || studyModality || 'X-Ray',
+      bodyPart: series?.bodyPart || 'STUDY',
+      imageIndex: seriesList.length > 1 ? idx + 1 : undefined,
+    });
 
 
   const activeStudyLabel =
@@ -2449,7 +2464,7 @@ export default function DicomViewerModal({
                       });
                     }}
                     title={`${s.title}`}
-                    onContextMenu={onImageContextMenu(s.imageUrl, s.title)}
+                    onContextMenu={onImageContextMenu(s.imageUrl, seriesImageDownloadName(s, idx))}
                     className={`w-11 h-8 border-2 cursor-pointer relative overflow-hidden rounded shrink-0 ${
                       viewportSeries[activeViewportIdx] === idx ? 'border-cyan-400 ring-2 ring-cyan-500/40' : 'border-slate-700 opacity-70 hover:opacity-100'
                     }`}
@@ -2594,7 +2609,7 @@ export default function DicomViewerModal({
                     });
                   }}
                   title={`${s.title}`}
-                  onContextMenu={onImageContextMenu(s.imageUrl, s.title)}
+                  onContextMenu={onImageContextMenu(s.imageUrl, seriesImageDownloadName(s, idx))}
                   className={`w-11 h-8 border-2 cursor-pointer relative overflow-hidden rounded shrink-0 ${
                     viewportSeries[activeViewportIdx] === idx ? 'border-cyan-400 ring-2 ring-cyan-500/40' : 'border-slate-700 opacity-70 hover:opacity-100'
                   }`}
@@ -2633,7 +2648,7 @@ export default function DicomViewerModal({
                 onPointerUp={(e) => handleViewportPointerUp(e, vIdx)}
                 onPointerCancel={(e) => handleViewportPointerUp(e, vIdx)}
                 onWheel={(e) => handleViewportWheel(e, vIdx)}
-                onContextMenu={onImageContextMenu(series?.imageUrl, series?.title || 'image')}
+                onContextMenu={onImageContextMenu(series?.imageUrl, seriesImageDownloadName(series, seriesIdx))}
                 className={`relative bg-black border overflow-hidden flex items-center justify-center cursor-crosshair touch-none select-none ${
                   isActive ? 'border-cyan-400 ring-2 ring-cyan-500/30' : 'border-slate-800/80'
                 }`}
@@ -2789,7 +2804,7 @@ export default function DicomViewerModal({
                           data-testid={`viewport-download-${vIdx}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            downloadImage(series.imageUrl, series.title || 'image');
+                            downloadImage(series.imageUrl, seriesImageDownloadName(series, seriesIdx));
                           }}
                           className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-slate-900/80 border border-slate-600 text-cyan-200 text-[11px] font-bold hover:bg-slate-800 hover:text-white shrink-0"
                         >

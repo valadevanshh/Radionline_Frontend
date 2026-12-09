@@ -108,11 +108,10 @@ async function main(){
   await page.getByTestId('select-all').check();await page.getByTestId('print-label-btn').click();
   const labelFrame=page.frameLocator('#rn-label-print');
   await labelFrame.locator('.sheet').first().waitFor();
-  assert.equal(await labelFrame.locator('.sheet').count(),2);
-  assert.equal(await labelFrame.locator('.sheet').nth(0).locator('.label').count(),10);
-  assert.equal(await labelFrame.locator('.sheet').nth(1).locator('.label').count(),1);
-  assert.equal(await labelFrame.locator('.sheet').first().evaluate(el=>getComputedStyle(el).gridTemplateRows.split(' ').length),5);
-  console.log('PASS: actual All Reports print action produces ten labels on first A4 sheet and remaining label on second');
+  assert.equal(await labelFrame.locator('.sheet').count(),1);
+  assert.equal(await labelFrame.locator('.sheet').nth(0).locator('.label').count(),11);
+  assert.equal(await labelFrame.locator('.sheet').first().locator('.cell').count(),11);
+  console.log('PASS: actual All Reports print action produces all eleven labels on one 12-up A4 sheet');
   console.log('PASS: All Reports keeps all columns/actions, study-date sort and expanded details on tablet');
   await page.goto(baseURL+'/dashboard/managers');await checkTable(page,5);
   console.log('PASS: Managers columns, full access summary and action buttons remain visible');

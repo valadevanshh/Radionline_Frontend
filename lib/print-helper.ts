@@ -1,5 +1,6 @@
 import { signatureScale } from '@/lib/doctor-profile';
 import { cleanDr } from '@/lib/doctor-name';
+import { stripImpressionBullets } from '@/lib/impression-text';
 /**
  * A4 Print Helper — builds a complete static report document (not a fragile live-DOM clone).
  * Opens a real-sized iframe, writes the report source, splits it into A4 pages (letterhead,
@@ -102,12 +103,8 @@ export const REPORT_SHEET_CSS = `
 .rn-sheet .rn-note { margin-top: 4px; font-family: system-ui, sans-serif; font-size: 8pt; line-height: 1.4; color: #222; }
 .rn-sheet h2.study-title { font-family: inherit; font-size: 15pt; line-height: 1.4; font-weight: 700; text-align: center; text-transform: uppercase; text-decoration: underline; margin: 8px 0 18px; }
 .rn-sheet h3.sec { font-family: inherit; font-size: 13pt; line-height: 1.4; font-weight: 700; font-style: normal; text-decoration: underline; text-underline-offset: 2px; text-transform: uppercase; letter-spacing: normal; margin: 20px 0 8px; border: none; }
-.rn-sheet h3.sec.sec-run-in { float: left; margin: 0 0.4em 0 0; padding: 0; line-height: 1.6; font-size: 13pt; white-space: nowrap; }
-.rn-sheet h3.sec.sec-run-in + p.impression,
-.rn-sheet h3.sec.sec-run-in + .rn-edit.impression-editor { margin-top: 0; margin-bottom: 0.75em; }
 .rn-sheet p.body, .rn-sheet .rn-body-copy { margin: 0 0 0.75em; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; font-size: inherit; }
 .rn-sheet .rn-body-copy { margin: 0; display: block; width: 100%; }
-.rn-sheet p.findings { margin-bottom: 20px; }
 .rn-sheet p.study-intro { margin: 0 0 10px; }
 .rn-sheet p.findings, .rn-sheet p.impression { border: none !important; outline: none !important; background: transparent !important; padding: 0 !important; }
 .rn-sheet .study { margin-bottom: 8px; }
@@ -189,6 +186,80 @@ export function reportGenderLabel(value?: string | null): string {
   if (c === 'F') return 'Female';
   if (c === 'O') return 'Other';
   return v;
+}
+
+/** Brand suffix for print/PDF download filenames (browser adds `.pdf`). */
+export const REPORT_PDF_BRAND = 'RadiOnlineofficial';
+
+/** UPPER_SNAKE token for PDF filenames. */
+function pdfFileToken(s: string): string {
+  return String(s || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/_+/g, '_')
+    .toUpperCase();
+}
+
+function pdfHonorific(gender?: string | null, nameToken?: string): string {
+  const head = String(nameToken || '').split('_')[0];
+  if (['MR', 'MRS', 'MS', 'MISS', 'MASTER', 'BABY', 'SMT', 'SHRI', 'DR'].includes(head)) return '';
+  const g = String(gender || '').trim().toLowerCase();
+  if (g.startsWith('f')) return 'MRS';
+  if (g === 'm' || g.startsWith('male')) return 'MR';
+  return '';
+}
+
+function pdfModalityToken(modality?: string | null): string {
+  const raw = String(modality || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+  if (
+    !raw ||
+    raw.includes('xray') ||
+    raw === 'xr' ||
+    raw === 'dx' ||
+    raw === 'cr' ||
+    raw === 'dr' ||
+    raw.includes('radiograph') ||
+    raw.includes('digitalradiography')
+  ) {
+    return 'XRAY';
+  }
+  if (raw.startsWith('ct') || raw.includes('computedtomography')) return 'CT';
+  if (raw.includes('mri') || raw.includes('magneticresonance')) return 'MRI';
+  if (raw.includes('usg') || raw.includes('ultrasound') || raw.includes('sono')) return 'USG';
+  return pdfFileToken(modality || '') || 'XRAY';
+}
+
+function pdfBodyPartToken(bodyPart?: string | null): string {
+  let t = pdfFileToken(bodyPart || 'STUDY') || 'STUDY';
+  if (!/(^|_)VIEW$/.test(t)) t = `${t}_VIEW`;
+  return t;
+}
+
+/**
+ * Suggested print/PDF/image download basename (no extension — caller or browser adds it).
+ * Example: MRS_ZAHARA_SAJAN_XRAY_CHEST_AP_VIEW_RadiOnlineofficial
+ * Multi-image: …_CHEST_AP_VIEW_02_RadiOnlineofficial
+ */
+export function buildReportDownloadTitle(opts: {
+  patientName?: string | null;
+  gender?: string | null;
+  modality?: string | null;
+  bodyPart?: string | null;
+  /** 1-based image index when more than one study image is downloaded */
+  imageIndex?: number | null;
+}): string {
+  const nameTok = pdfFileToken(opts.patientName || 'PATIENT') || 'PATIENT';
+  const honor = pdfHonorific(opts.gender, nameTok);
+  const namePart = honor ? `${honor}_${nameTok}` : nameTok;
+  const idxNum = Math.floor(Number(opts.imageIndex));
+  // Index 1 stays unnumbered; 2+ become _02, _03, … before the brand suffix.
+  const indexed = Number.isFinite(idxNum) && idxNum > 1 ? `_${String(idxNum).padStart(2, '0')}` : '';
+  return `${namePart}_${pdfModalityToken(opts.modality)}_${pdfBodyPartToken(opts.bodyPart)}${indexed}_${REPORT_PDF_BRAND}`;
 }
 
 /**
@@ -293,9 +364,8 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
   const qr = qrMarkup(payload);
   const qrHref = payload.qrLink ? ` href="${esc(payload.qrLink)}" target="_blank" rel="noreferrer"` : '';
   const qrTag = payload.qrLink ? 'a' : 'div';
-  const text = (s: string | undefined | null, fallback: string, trim = false) => {
+  const text = (s: string | undefined | null, fallback: string) => {
     let v = String(s ?? '').replace(/\r\n?/g, '\n');
-    if (trim && !opts.editorText) v = v.replace(/^[\s\u00a0\u200b\ufeff]+|[\s\u00a0\u200b\ufeff]+$/g, '');
     if (!v.trim() && !opts.editorText) v = '';
     // Editor mode: keep empty findings/impression truly empty (no em-dash placeholder),
     // so selecting a template remeasures against real text instead of a 1-char stub.
@@ -406,8 +476,8 @@ export function buildReportSourceHtml(payload: PrintReportPayload, opts: ReportS
     ${showStudyIntro ? studyIntro(st.title) : ''}
     <h3 class="sec" data-kwn>Findings:</h3>
     <p class="body findings" data-split data-b="findings-${i}" style="${esc(payload.findingsCss || '')}">${text(st.findings, '\u2014')}</p>
-    <h3 class="sec sec-run-in" data-kwn>Impression:</h3>
-    <p class="body impression" data-split data-b="impression-${i}"><strong>${text(st.impression, '\u2014', true)}</strong></p>`
+    <h3 class="sec" data-kwn>Impression:</h3>
+    <p class="body impression" data-split data-b="impression-${i}"><strong>${text(opts.editorText ? st.impression : stripImpressionBullets(st.impression), '\u2014')}</strong></p>`
     )
     .join('');
 

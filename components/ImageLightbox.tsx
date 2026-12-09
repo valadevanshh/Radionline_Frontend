@@ -7,6 +7,8 @@ import { downloadImage, useImageContextMenu } from '@/components/ui/ImageContext
 export interface LightboxItem {
   key: string;
   name: string;
+  /** Preferred download basename (without forcing display label to match) */
+  downloadName?: string;
   /** Image URL (object URL or server URL); null for DICOM / PDF without preview */
   imageUrl?: string | null;
   /** PDF URL shown in an iframe */
@@ -47,6 +49,7 @@ export default function ImageLightbox({
 
   const item = items[index];
   if (!item) return null;
+  const fileLabel = item.downloadName || item.name;
 
   return (
     <>
@@ -69,7 +72,7 @@ export default function ImageLightbox({
         {item.imageUrl && (
           <button
             type="button"
-            onClick={() => downloadImage(item.imageUrl as string, item.name)}
+            onClick={() => downloadImage(item.imageUrl as string, fileLabel)}
             aria-label="Download image"
             title="Download image"
             data-testid="lightbox-download"
@@ -96,7 +99,7 @@ export default function ImageLightbox({
       >
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt={item.name} onContextMenu={onImageContextMenu(item.imageUrl, item.name)} className="max-w-full max-h-full object-contain select-none" />
+          <img src={item.imageUrl} alt={item.name} onContextMenu={onImageContextMenu(item.imageUrl, fileLabel)} className="max-w-full max-h-full object-contain select-none" />
         ) : item.kind === 'pdf' && item.pdfUrl ? (
           <iframe src={item.pdfUrl} title={item.name} className="w-full max-w-4xl h-full bg-white rounded" />
         ) : (

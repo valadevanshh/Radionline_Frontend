@@ -1,6 +1,7 @@
 'use client';
 
 import { formatAgeShort } from '@/lib/age-format';
+import { stripImpressionBullets } from '@/lib/impression-text';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -221,7 +222,7 @@ function VerifyReportContent() {
               Diagnostic Impression & Conclusion
             </h3>
             <div className="bg-slate-100 border-l-4 border-slate-900 p-3.5 text-sm font-bold text-slate-900 leading-relaxed rounded-r-lg">
-              {report.impression || 'Unremarkable diagnostic study. No acute pathology.'}
+              {stripImpressionBullets(report.impression) || 'Unremarkable diagnostic study. No acute pathology.'}
             </div>
           </div>
 

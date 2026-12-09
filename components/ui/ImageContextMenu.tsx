@@ -14,18 +14,27 @@ type MenuState = { x: number; y: number; url: string; name: string } | null;
 
 function fileNameFor(url: string, name: string): string {
   const fromUrl = (() => {
-    if (url.startsWith('data:')) return '';
+    if (url.startsWith('data:') || url.startsWith('blob:')) return '';
     try {
       return decodeURIComponent(new URL(url, window.location.href).pathname.split('/').pop() || '');
     } catch {
       return '';
     }
   })();
-  if (fromUrl && /\.[a-z0-9]{2,5}$/i.test(fromUrl)) return fromUrl;
   const mime = url.startsWith('data:') ? url.slice(5, url.indexOf(';')) : '';
-  const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
-  const base = (name || fromUrl || 'image').replace(/[^\w.-]+/g, '_').slice(0, 80);
-  return /\.[a-z0-9]{2,5}$/i.test(base) ? base : `${base}.${ext}`;
+  const urlExt = (fromUrl.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '';
+  const mimeExt = mime.split('/')[1]?.replace('jpeg', 'jpg') || '';
+  const ext = urlExt || mimeExt || 'jpg';
+
+  // Prefer the caller-supplied label (report naming) over opaque server path names.
+  const provided = String(name || '').trim();
+  const generic = !provided || /^image$/i.test(provided);
+  if (!generic) {
+    const base = provided.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 180);
+    return /\.[a-z0-9]{2,5}$/i.test(base) ? base : `${base}.${ext}`;
+  }
+  if (fromUrl && /\.[a-z0-9]{2,5}$/i.test(fromUrl)) return fromUrl;
+  return `image.${ext}`;
 }
 
 export async function downloadImage(url: string, name = 'image') {

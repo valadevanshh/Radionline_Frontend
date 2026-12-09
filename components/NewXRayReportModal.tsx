@@ -23,6 +23,7 @@ import { centerIdsWith } from '@/lib/access';
 import { generateUUID, isUUID, formatPatientDisplayId } from '@/lib/uuid';
 import PatientAgeGender, { AGE_MAX } from '@/components/PatientAgeGender';
 import ImageLightbox from '@/components/ImageLightbox';
+import { buildReportDownloadTitle } from '@/lib/print-helper';
 import { bodyPartChoices, findPart, viewsFor, composeStudyName } from '@/lib/body-parts';
 import { BODY_PARTS_DATA, VIEWS_DATA } from '@/lib/body-parts-data';
 import Autocomplete from '@/components/ui/Autocomplete';
@@ -327,7 +328,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
     }
     return u;
   };
-  const [lightbox, setLightbox] = useState<{ files: PickedFile[]; idx: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ files: PickedFile[]; idx: number; bodyPart?: string } | null>(null);
 
   const [centers, setCenters] = useState<RadiologyCenter[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -852,9 +853,16 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
 
   const lightboxEl = lightbox ? (
     <ImageLightbox
-      items={lightbox.files.map((f) => ({
+      items={lightbox.files.map((f, i) => ({
         key: f.key,
         name: f.name,
+        downloadName: buildReportDownloadTitle({
+          patientName: fullName || 'PATIENT',
+          gender: gender || undefined,
+          modality: modality || 'X-Ray',
+          bodyPart: lightbox.bodyPart || 'STUDY',
+          imageIndex: lightbox.files.length > 1 ? i + 1 : undefined,
+        }),
         imageUrl: f.previewUrl,
         pdfUrl: f.kind === 'pdf' ? pdfUrlFor(f) : undefined,
         kind: f.kind,
@@ -866,7 +874,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
     />
   ) : null;
 
-  const renderThumb = (f: PickedFile, onRemove?: () => void, group?: PickedFile[]) => (
+  const renderThumb = (f: PickedFile, onRemove?: () => void, group?: PickedFile[], bodyPart?: string) => (
     <div
       key={f.key}
       className="relative rounded-xl border border-slate-200 bg-slate-50 overflow-hidden w-16 h-16 shrink-0 group/thumb"
@@ -877,7 +885,11 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
         type="button"
         onClick={() => {
           const list = group && group.length ? group : [f];
-          setLightbox({ files: list, idx: Math.max(0, list.findIndex((x) => x.key === f.key)) });
+          setLightbox({
+            files: list,
+            idx: Math.max(0, list.findIndex((x) => x.key === f.key)),
+            bodyPart: bodyPart || 'STUDY',
+          });
         }}
         aria-label={`Open ${f.name}`}
         title="Tap to open"
@@ -1209,7 +1221,9 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
 
                         {/* Views */}
                         <div className="flex flex-wrap gap-1.5 min-w-0 flex-1 order-first sm:order-1">
-                          {study.views.map((f) => renderThumb(f, () => removeView(study.key, f.key), study.views))}
+                          {study.views.map((f) =>
+                            renderThumb(f, () => removeView(study.key, f.key), study.views, resolvedBodyPart(study) || 'STUDY'),
+                          )}
                           <button
                             type="button"
                             disabled={submitting}
@@ -1291,7 +1305,12 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                 )}
                 <div className="flex flex-wrap gap-1.5">
                   {extraScans.map((f) =>
-                    renderThumb(f, () => setExtraScans((prev) => prev.filter((p) => p.key !== f.key)), extraScans),
+                    renderThumb(
+                      f,
+                      () => setExtraScans((prev) => prev.filter((p) => p.key !== f.key)),
+                      extraScans,
+                      studies[0] ? resolvedBodyPart(studies[0]) || 'STUDY' : 'STUDY',
+                    ),
                   )}
                   <button
                     type="button"

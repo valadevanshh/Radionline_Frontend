@@ -8,6 +8,7 @@ import { resolveMediaUrl, ApiClient, ReportHistoryResponse, ReportVersion } from
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import ImageLightbox, { LightboxItem } from '@/components/ImageLightbox';
 import { useImageContextMenu } from '@/components/ui/ImageContextMenu';
+import { buildReportDownloadTitle } from '@/lib/print-helper';
 
 /** ISO timestamp -> DD-MM-YYYY HH:MM in the viewer's local time ('-' if missing). */
 function fmtDateTime(iso?: string | null): string {
@@ -21,10 +22,24 @@ function fmtDateTime(iso?: string | null): string {
 const isPdf = (u: string) => /\.pdf(\?|$)/i.test(u);
 const isDicom = (u: string) => /\.dcm(\?|$)/i.test(u);
 
-function toItem(url: string, i: number, label: string): LightboxItem {
+function toItem(url: string, i: number, report: XRayReport, bodyPart: string, imageCount: number): LightboxItem {
   const src = resolveMediaUrl(url);
   const kind = isPdf(url) ? 'pdf' : isDicom(url) ? 'dicom' : 'image';
-  return { key: `${i}-${url}`, name: `${label} ${i + 1}`, kind, imageUrl: kind === 'image' ? src : null, pdfUrl: kind === 'pdf' ? src : null };
+  const downloadName = buildReportDownloadTitle({
+    patientName: report.fullName,
+    gender: report.gender,
+    modality: report.modality || 'X-Ray',
+    bodyPart,
+    imageIndex: imageCount > 1 ? i + 1 : undefined,
+  });
+  return {
+    key: `${i}-${url}`,
+    name: `${bodyPart} ${i + 1}`,
+    downloadName,
+    kind,
+    imageUrl: kind === 'image' ? src : null,
+    pdfUrl: kind === 'pdf' ? src : null,
+  };
 }
 
 /** Expanded list row: each study of the case with its image thumbnails (click opens the lightbox). */
@@ -64,7 +79,7 @@ export default function StudyThumbsRow({ report }: { report: XRayReport }) {
   return (
     <div className="px-4 py-2.5 bg-slate-50/70 space-y-2" data-testid="study-thumbs-row">
       {studies.map((s) => {
-        const items = s.images.map((u, i) => toItem(u, i, s.part));
+        const items = s.images.map((u, i) => toItem(u, i, report, s.part, s.images.length));
         return (
           <div key={s.key} className="flex items-start gap-3">
             <div className="w-60 shrink-0">
@@ -86,7 +101,7 @@ export default function StudyThumbsRow({ report }: { report: XRayReport }) {
                   key={it.key}
                   type="button"
                   onClick={() => setOpen({ items, idx: i })}
-                  onContextMenu={onImageContextMenu(it.imageUrl, it.name)}
+                  onContextMenu={onImageContextMenu(it.imageUrl, it.downloadName || it.name)}
                   className="w-14 h-14 rounded-md border border-slate-200 bg-white overflow-hidden hover:border-[#009ef7] cursor-zoom-in"
                   title="Click to view"
                   aria-label={`Open ${it.name}`}

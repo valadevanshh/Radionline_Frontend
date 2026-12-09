@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Printer, ShieldCheck } from 'lucide-react';
 import { fetchPublicReport, resolveMediaUrl, type PublicReport } from '@/lib/api-client';
-import { printReportElement, type PrintReportPayload, formatReportAge } from '@/lib/print-helper';
+import { printReportElement, type PrintReportPayload, formatReportAge, buildReportDownloadTitle } from '@/lib/print-helper';
 import PaginatedReport from '@/components/PaginatedReport';
 import { usableSignatureUrl } from '@/components/DoctorSignatureForm';
 
@@ -95,12 +95,20 @@ export default function PublicReportPage() {
   };
 
   const handlePrint = () => {
-    const safe = (s: string) => (s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-    printReportElement(null, `${safe(patient.name)}_${safe(patient.patientId)}_${safe(study.bodyPart)}`, {
-      ...payload,
-      qrSvg: document.querySelector('[data-testid="public-report"] [data-rn-qr] svg')?.outerHTML || '',
-      qrLink: selfLink || undefined,
-    });
+    printReportElement(
+      null,
+      buildReportDownloadTitle({
+        patientName: patient.name,
+        gender: patient.gender,
+        modality: study.modality || 'X-Ray',
+        bodyPart: study.bodyPart,
+      }),
+      {
+        ...payload,
+        qrSvg: document.querySelector('[data-testid="public-report"] [data-rn-qr] svg')?.outerHTML || '',
+        qrLink: selfLink || undefined,
+      },
+    );
   };
 
   return (

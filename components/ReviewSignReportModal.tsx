@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Check, FileSignature, ShieldCheck, Stethoscope, Printer, BookmarkPlus, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { XRayReport, Doctor, RadiologyStore, RadiologyCenter, formatDateDDMMYYYY } from '@/lib/radiology-store';
 import { reportImageUrls } from '@/lib/report-images';
-import { printReportElement, type PrintReportPayload, formatReportAge, shortReportId } from '@/lib/print-helper';
+import { printReportElement, type PrintReportPayload, formatReportAge, shortReportId, buildReportDownloadTitle } from '@/lib/print-helper';
 import { MODALITY_OPTIONS } from '@/lib/radiology-templates';
 import { ApiClient, apiErrorMessage, resolveMediaUrl } from '@/lib/api-client';
 import { canWriteTemplates, useSession } from '@/lib/access';
@@ -317,7 +317,16 @@ export default function ReviewSignReportModal({
                     withHeader: hasHeader,
                     studyImages: reportImageUrls({ images: (report.studies || []).flatMap((s) => s.images || []) }, report.uploadedImages),
                   };
-                  printReportElement(null, `Radiology Case Review - ${formatReportPatientId(report.centerPatientId)}`, payload);
+                  printReportElement(
+                    null,
+                    buildReportDownloadTitle({
+                      patientName: report.fullName,
+                      gender: report.gender,
+                      modality: report.modality || 'X-Ray',
+                      bodyPart: report.bodyParts?.[0] || 'STUDY',
+                    }),
+                    payload,
+                  );
                 }}
                 className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors cursor-pointer"
               >
