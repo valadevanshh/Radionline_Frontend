@@ -2,7 +2,7 @@
 
 /**
  * Super Admin: pop-up for pending centre wallet top-ups AND postpaid invoice payments.
- * Polls every 30 s (and on focus). Approve credits wallet (TOPUP) or marks invoices paid
+ * Polls every 60 s (and on focus). Approve credits wallet (TOPUP) or marks invoices paid
  * (INVOICE_PAYMENT); Reject leaves balances/invoices unchanged.
  */
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -46,7 +46,7 @@ function WalletTopupApprovalsInner() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 30000);
+    const t = setInterval(load, 60000);
     const onFocus = () => load();
     window.addEventListener('focus', onFocus);
     return () => {

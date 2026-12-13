@@ -29,7 +29,7 @@ import { formatPatientDisplayId } from '@/lib/uuid';
 
 // A new live task banner shows for exactly 3 seconds; the list re-checks every 10s while the socket is down
 const NEW_TASK_TOAST_MS = 3000;
-const FALLBACK_POLL_MS = 10000;
+const FALLBACK_POLL_MS = 60000;
 
 export default function LiveDashboardPage() {
   const [reports, setReports] = useState<XRayReport[]>([]);

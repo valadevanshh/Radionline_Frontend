@@ -40,7 +40,7 @@ const MOBILE_TAB_COUNT = 4;
 
 // Live-update timing
 const DOCTOR_NEW_TASK_TOAST_MS = 3000; // a new task notice for doctors shows for exactly 3 seconds
-const FALLBACK_POLL_MS = 10000; // doctors re-check the list this often while the live socket is down
+const FALLBACK_POLL_MS = 60000; // doctors re-check only if the live socket is down (was 10s — too chatty)
 
 // True when a case is still open for this doctor to accept (same rule as the doctor notification list).
 const isReportOpenForDoctor = (r: XRayReport, s: UserAccount | null) => {

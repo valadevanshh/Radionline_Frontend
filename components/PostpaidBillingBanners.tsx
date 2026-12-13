@@ -11,6 +11,11 @@ import { useSession } from '@/lib/access';
 import { RadiologyStore } from '@/lib/radiology-store';
 import { PaymentQrModal } from '@/components/WalletCard';
 import { toast } from '@/components/ui/Toast';
+import {
+  POSTPAID_DUE_POLL_MS,
+  postpaidDueEqual,
+  shouldSyncPostpaidDueToSession,
+} from '@/lib/postpaid-due';
 
 export default function PostpaidBillingBanners() {
   const session = useSession();
@@ -27,21 +32,30 @@ export default function PostpaidBillingBanners() {
     }
     try {
       const d = await ApiClient.getCenterInvoiceDue(centerId);
-      setDue(d);
-      // Keep session.postpaidDue in sync for upload/view guards
+      setDue((prev) => (postpaidDueEqual(prev, d) ? prev : d));
+      // Keep session.postpaidDue in sync for upload/view guards — only when values change,
+      // otherwise setSession → session_changed → this effect → infinite API storm.
       const s = RadiologyStore.getSession();
-      if (s && s.role === 'CENTER') {
+      if (s && s.role === 'CENTER' && shouldSyncPostpaidDueToSession(s.postpaidDue as PostpaidDue | undefined, d)) {
         RadiologyStore.setSession({ ...s, postpaidDue: d });
       }
     } catch {
-      setDue((session?.postpaidDue as PostpaidDue) || null);
+      const cached = RadiologyStore.getSession()?.postpaidDue as PostpaidDue | undefined;
+      setDue((prev) => prev ?? cached ?? null);
     }
-  }, [centerId, session?.postpaidDue]);
+  }, [centerId]);
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 60000);
-    return () => clearInterval(t);
+    const t = setInterval(load, POSTPAID_DUE_POLL_MS);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [load]);
 
   if (!session || session.role !== 'CENTER' || !due) return null;

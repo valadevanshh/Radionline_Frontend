@@ -264,6 +264,10 @@ function AllPatientReportsContent() {
     setSession(RadiologyStore.getSession());
   };
 
+  // Keep a stable ref so socket / event listeners do not reconnect on every filter change.
+  const loadReportsDataRef = useRef(loadReportsData);
+  loadReportsDataRef.current = loadReportsData;
+
   // Fetch when page, pageSize, or filters change (loadReportsData identity tracks those)
   useEffect(() => {
     loadReportsData(page, pageSize);
@@ -280,16 +284,17 @@ function AllPatientReportsContent() {
     setPage(1);
   }, [debouncedSearch, filterGender, filterCenterId, filterDoctorId, filterBodyPart, linkStatus, linkUrgent, linkFrom, linkTo, linkCenterId]);
 
+  // Mount once: centers/doctors + live socket. Session changes only refresh local session
+  // (do NOT re-fetch centers/doctors — that paired with postpaidDue session writes caused an API storm).
   useEffect(() => {
     loadStoreData();
 
-    const handleReportsChanged = () => loadReportsData();
-    const handleSessionChanged = () => loadStoreData();
+    const handleReportsChanged = () => loadReportsDataRef.current();
+    const handleSessionChanged = () => setSession(RadiologyStore.getSession());
 
     window.addEventListener('radionline_reports_changed', handleReportsChanged);
     window.addEventListener('radionline_session_changed', handleSessionChanged);
 
-    // Real-Time WebSocket Connection
     let ws: WebSocket | null = null;
     try {
       const token = getAccessToken();
@@ -300,7 +305,7 @@ function AllPatientReportsContent() {
         try {
           const data = JSON.parse(event.data);
           if (data.type === 'CASE_DELETED' || data.type === 'CASE_UPDATED' || data.type === 'NEW_REPORT' || data.type === 'REPORT_CLAIMED' || data.type === 'REPORT_REJECTED') {
-            loadReportsData();
+            loadReportsDataRef.current();
           }
         } catch (e) {
           console.error('WS message parse error:', e);
@@ -315,7 +320,7 @@ function AllPatientReportsContent() {
       window.removeEventListener('radionline_session_changed', handleSessionChanged);
       if (ws) ws.close();
     };
-  }, [loadReportsData]);
+  }, []);
 
   useEffect(() => {
     if (searchParam) {
