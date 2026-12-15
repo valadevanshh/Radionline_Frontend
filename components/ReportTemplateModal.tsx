@@ -19,6 +19,7 @@ import { ApiClient, apiErrorMessage, isPendingApproval, resolveMediaUrl } from '
 import { canManageTemplatesForDoctors, canWriteTemplates, useSession } from '@/lib/access';
 import { STUDY_MODALITY_OPTIONS } from '@/components/NewXRayReportModal';
 import { RADIOLOGY_TEMPLATES } from '@/lib/radiology-templates';
+import { formatStudyReportHeader, sanitizeStudyReportHeader } from '@/lib/report-title';
 import { toast } from '@/components/ui/Toast';
 
 const POPULAR_BODY_PARTS = [
@@ -74,6 +75,8 @@ export default function ReportTemplateModal({
   const [doctors, setDoctors] = useState<Array<{ id: string; fullName: string }>>([]);
   const [ownerDoctorId, setOwnerDoctorId] = useState('ALL');
   const [title, setTitle] = useState('');
+  const [reportHeader, setReportHeader] = useState('');
+  const [headerTouched, setHeaderTouched] = useState(false);
   const [centerId, setCenterId] = useState('ALL');
   const [modality, setModality] = useState<string>('X-Ray');
   const [bodyPart, setBodyPart] = useState('CHEST PA/AP');
@@ -110,27 +113,39 @@ export default function ReportTemplateModal({
     if (!isOpen) return;
 
     if (initialTemplate) {
+      const mod = initialTemplate.modality || 'X-Ray';
+      const part = initialTemplate.bodyPart || 'GENERAL';
       setOwnerDoctorId(initialTemplate.doctorId || 'ALL');
       setTitle(initialTemplate.title || '');
+      setReportHeader(
+        sanitizeStudyReportHeader(initialTemplate.reportHeader) || formatStudyReportHeader(mod, part),
+      );
+      setHeaderTouched(Boolean(sanitizeStudyReportHeader(initialTemplate.reportHeader)));
       setCenterId(initialTemplate.centerId || 'ALL');
-      setModality(initialTemplate.modality || 'X-Ray');
-      setBodyPart(initialTemplate.bodyPart || 'GENERAL');
+      setModality(mod);
+      setBodyPart(part);
       setFindings(initialTemplate.findings || '');
       setImpression(initialTemplate.impression || '');
-      setTechnique(`Standard digital ${initialTemplate.modality || 'radiography'} examination evaluated.`);
+      setTechnique(`Standard digital ${mod || 'radiography'} examination evaluated.`);
     } else if (prefill) {
+      const mod = prefill.modality || 'X-Ray';
+      const part = prefill.bodyPart || 'CHEST PA/AP';
       setOwnerDoctorId(prefill.doctorId || 'ALL');
       setTitle(prefill.title || (prefill.bodyPart ? `${prefill.bodyPart} — Master Template` : ''));
+      setReportHeader(formatStudyReportHeader(mod, part));
+      setHeaderTouched(false);
       setCenterId(prefill.centerId || 'ALL');
-      setModality(prefill.modality || 'X-Ray');
-      setBodyPart(prefill.bodyPart || 'CHEST PA/AP');
+      setModality(mod);
+      setBodyPart(part);
       setFindings(prefill.findings || '');
       setImpression(prefill.impression || '');
-      setTechnique(`Standard digital ${prefill.modality || 'radiography'} examination evaluated.`);
+      setTechnique(`Standard digital ${mod || 'radiography'} examination evaluated.`);
     } else {
       // Default initial state
       setOwnerDoctorId('ALL');
       setTitle('Chest PA/AP — Normal Adult Study');
+      setReportHeader(formatStudyReportHeader('X-Ray', 'CHEST PA/AP'));
+      setHeaderTouched(false);
       setCenterId('ALL');
       setModality('X-Ray');
       setBodyPart('CHEST PA/AP');
@@ -147,6 +162,12 @@ export default function ReportTemplateModal({
   }, [isOpen, initialTemplate, prefill?.title, prefill?.centerId, prefill?.modality,
     prefill?.bodyPart, prefill?.findings, prefill?.impression]);
 
+  // Keep report header in sync with modality / body part until the user edits it.
+  useEffect(() => {
+    if (!isOpen || headerTouched) return;
+    setReportHeader(formatStudyReportHeader(modality, bodyPart));
+  }, [isOpen, headerTouched, modality, bodyPart]);
+
   // Selected center details
   const selectedCenter = useMemo(() => {
     if (centerId === 'ALL') return null;
@@ -161,12 +182,16 @@ export default function ReportTemplateModal({
     const matched = RADIOLOGY_TEMPLATES.find((t) => t.id === selectedId);
     if (matched) {
       setTitle(`${matched.name} Template`);
-      if (matched.category?.includes('CT')) setModality('CT');
-      else if (matched.category?.includes('MRI')) setModality('MRI');
-      else if (matched.category?.includes('Ultrasound')) setModality('Sonography');
-      else setModality('X-Ray');
+      let nextModality = 'X-Ray';
+      if (matched.category?.includes('CT')) nextModality = 'CT';
+      else if (matched.category?.includes('MRI')) nextModality = 'MRI';
+      else if (matched.category?.includes('Ultrasound')) nextModality = 'Sonography';
+      setModality(nextModality);
 
+      const nextPart = matched.bodyPart || matched.title || 'GENERAL';
       if (matched.bodyPart) setBodyPart(matched.bodyPart);
+      setHeaderTouched(false);
+      setReportHeader(formatStudyReportHeader(nextModality, nextPart));
       setFindings(matched.findings || '');
       setImpression(matched.impression || '');
       setTechnique(`Digital ${matched.category || 'radiography'} examination evaluated in standard projections.`);
@@ -209,10 +234,14 @@ export default function ReportTemplateModal({
       centerName = selectedCenter.centerName;
     }
 
+    const headerText =
+      sanitizeStudyReportHeader(reportHeader) ||
+      formatStudyReportHeader(modality, bodyPart.trim() || modality);
+
     const contentHtml = `
       <div style="font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; color: #000;">
         <h2 style="font-family: system-ui, sans-serif; font-size: 13pt; text-align: center; text-transform: uppercase; text-decoration: underline; margin-bottom: 12px; font-weight: bold;">
-          RADIOGRAPH OF ${bodyPart.toUpperCase()} VIEW
+          ${headerText.toUpperCase()}
         </h2>
         <h3 style="font-family: system-ui, sans-serif; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.04em; margin: 10px 0 4px; font-weight: bold;">
           TECHNIQUE:
@@ -238,6 +267,7 @@ export default function ReportTemplateModal({
       centerName,
       modality,
       bodyPart: bodyPart.trim() || modality,
+      reportHeader: headerText.toUpperCase(),
       findings: findings.trim(),
       impression: impression.trim(),
       content: contentHtml,
@@ -396,6 +426,28 @@ export default function ReportTemplateModal({
                 ))}
               </datalist>
             </div>
+          </div>
+
+          {/* Report Header (shown on the printed report — not the template nickname) */}
+          <div className="flex flex-col gap-1.5 min-w-0 sm:col-span-2">
+            <label className="font-bold text-slate-700 font-mono text-[11px] uppercase">
+              Report Header <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              disabled={!canEdit}
+              value={reportHeader}
+              onChange={(e) => {
+                setHeaderTouched(true);
+                setReportHeader(sanitizeStudyReportHeader(e.target.value));
+              }}
+              placeholder="e.g. X-RAY — KNEE JOINT AP/LAT"
+              className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 uppercase focus:bg-white focus:border-[#009ef7] focus:outline-none"
+            />
+            <p className="text-[10px] text-slate-500 font-mono">
+              Printed study title. Do not use &quot;Radiograph of&quot; or &quot;Examination&quot;. Template Name stays for your library only.
+            </p>
           </div>
 
           {/* Target Center */}
@@ -573,7 +625,7 @@ export default function ReportTemplateModal({
             {/* 3. Study Header Title */}
             <div className="text-center my-4 font-sans">
               <h2 className="text-sm font-bold uppercase tracking-wider underline text-black">
-                {modality.toUpperCase()} — {bodyPart.toUpperCase()} EXAMINATION
+                {(sanitizeStudyReportHeader(reportHeader) || formatStudyReportHeader(modality, bodyPart)).toUpperCase()}
               </h2>
             </div>
 

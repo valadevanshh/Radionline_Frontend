@@ -93,6 +93,11 @@ import {
   templatesForStudyPicker,
   writeActivePartText,
 } from '@/lib/template-match';
+import {
+  formatStudyReportHeader,
+  sanitizeStudyReportHeader,
+  templateReportHeader,
+} from '@/lib/report-title';
 import { stripImpressionBullets } from '@/lib/impression-text';
 import { downloadImage, useImageContextMenu } from '@/components/ui/ImageContextMenu';
 
@@ -510,7 +515,9 @@ export default function DicomViewerModal({
 
   // Report Text & Content State
   const [reportTitle, setReportTitle] = useState(
-    report?.bodyParts?.length ? `X-RAY ${report.bodyParts.join(' & ').toUpperCase()} EXAMINATION` : 'X-RAY EXAMINATION'
+    report?.bodyParts?.length
+      ? formatStudyReportHeader(report.modality, report.bodyParts.join(' & '))
+      : formatStudyReportHeader(report?.modality, null)
   );
   // Always start empty; initFromReport is the single source of truth for drafts.
   const [findingText, setFindingText] = useState('');
@@ -550,8 +557,15 @@ export default function DicomViewerModal({
     // Apply a newly authored template to this patient only after confirming replacement.
     const body = parseTemplateBody(saved.findings, saved.impression, saved.content);
     if (!reportLocked) {
-      commitTemplateBody(activePartRef.current, findingText, impressionText,
-        `stored_${saved.id}`, saved.title, body.findings, body.impression);
+      commitTemplateBody(
+        activePartRef.current,
+        findingText,
+        impressionText,
+        `stored_${saved.id}`,
+        templateReportHeader(saved),
+        body.findings,
+        body.impression,
+      );
     }
     setSaveTemplateSuccess(true);
     setStatusToast(`Template “${saved.title}” saved — available in your list.`);
@@ -599,7 +613,10 @@ export default function DicomViewerModal({
     setActiveBodyPartIdx(newIdx);
     setFindingText(next.editorFindings);
     setImpressionText(next.editorImpression);
-    setReportTitle(report.studies?.find((study) => study.bodyPart === newPart)?.title || `X-RAY ${newPart.toUpperCase()} EXAMINATION`);
+    setReportTitle(
+      sanitizeStudyReportHeader(report.studies?.find((study) => study.bodyPart === newPart)?.title) ||
+        formatStudyReportHeader(report.modality, newPart),
+    );
     setSelectedTemplateId('blank');
   };
 
@@ -615,7 +632,7 @@ export default function DicomViewerModal({
 
     const initFromReport = () => {
       if (!report) {
-        setReportTitle('X-RAY EXAMINATION');
+        setReportTitle(formatStudyReportHeader(null, null));
         setFindingText('');
         setImpressionText('');
         setBodyPartReports({});
@@ -636,7 +653,7 @@ export default function DicomViewerModal({
         setBodyPartReports({});
         setBodyPartImpressions({});
         setActiveBodyPartIdx(0);
-        setReportTitle('X-RAY EXAMINATION');
+        setReportTitle(formatStudyReportHeader(report.modality, null));
         setFindingText(saved.hasSavedDraft ? (report.findings || '') : '');
         setImpressionText(stripImpressionBullets(saved.hasSavedDraft ? (report.impression || '') : ''));
         setSelectedTemplateId('blank');
@@ -656,7 +673,10 @@ export default function DicomViewerModal({
       setActiveBodyPartIdx(startIdx);
 
       const firstPart = parts[startIdx];
-      setReportTitle(caseStudies.find((study) => study.bodyPart === firstPart)?.title || `X-RAY ${firstPart.toUpperCase()} EXAMINATION`);
+      setReportTitle(
+        sanitizeStudyReportHeader(caseStudies.find((study) => study.bodyPart === firstPart)?.title) ||
+          formatStudyReportHeader(report.modality, firstPart),
+      );
       setFindingText(saved.findings[firstPart] || '');
       setImpressionText(loadedImpressions[firstPart] || '');
       setSelectedTemplateId('blank');
@@ -1814,13 +1834,17 @@ export default function DicomViewerModal({
   const studyPartsLabel = (report?.bodyParts || []).filter(Boolean).join(', ');
 
   // Report sheet content shared by the on-screen A4 page and the PDF (active study only)
-  const sheetParts = report?.bodyParts?.length ? report.bodyParts : ['EXAMINATION'];
+  const sheetParts = report?.bodyParts?.length ? report.bodyParts : ['STUDY'];
   const sheetActivePart = sheetParts[Math.min(activeBodyPartIdx, sheetParts.length - 1)] || sheetParts[0];
   const ageSexLabel = `${patientAge} / ${patientGender && patientGender !== '\u2014' ? patientGender.charAt(0).toUpperCase() : '\u2014'}`;
-  const sheetTitleFor = (part: string) =>
-    (report?.bodyParts?.length || 0) <= 1 && reportTitle.trim()
-      ? reportTitle.trim()
-      : `${(studyModality || 'X-RAY').toUpperCase()} ${part}`.trim();
+  const canEditReportHeader =
+    viewerSession?.role === 'DOCTOR' || viewerSession?.role === 'SUPER_ADMIN';
+  const sheetTitleFor = (part: string) => {
+    if ((report?.bodyParts?.length || 0) <= 1 && reportTitle.trim()) {
+      return sanitizeStudyReportHeader(reportTitle) || formatStudyReportHeader(studyModality, part);
+    }
+    return formatStudyReportHeader(studyModality, part);
+  };
   const sheetTechniqueFor = (part: string) =>
     (part === sheetActivePart && techniqueText) ||
     techniqueByPart[part] ||
@@ -2004,11 +2028,9 @@ export default function DicomViewerModal({
       setImpressionText(impression);
       setSelectedTemplateId(templateKey);
       if (templateKey === 'blank') {
-        const modality = (report?.modality || 'X-RAY').toUpperCase();
-        const label = (part || '').trim();
-        setReportTitle(label ? `${modality} ${label.toUpperCase()}` : `${modality} EXAMINATION`);
+        setReportTitle(formatStudyReportHeader(report?.modality, part));
       } else if (title && (report?.bodyParts?.length || 0) <= 1) {
-        setReportTitle(title);
+        setReportTitle(sanitizeStudyReportHeader(title) || formatStudyReportHeader(report?.modality, part));
       }
       setTemplateApplyKey((k) => k + 1);
       // Show the newly loaded body immediately, including on the PACS mobile layout.
@@ -2066,7 +2088,15 @@ export default function DicomViewerModal({
       );
       const useFresh = (fresh: DocTemplate) => {
         const body = parseTemplateBody(fresh.findings || '', fresh.impression || '', fresh.content);
-        commitTemplateBody(part, currentFindings, currentImpression, 'stored_' + fresh.id, fresh.title || '', body.findings, body.impression);
+        commitTemplateBody(
+          part,
+          currentFindings,
+          currentImpression,
+          'stored_' + fresh.id,
+          templateReportHeader({ ...fresh, bodyPart: fresh.bodyPart || part }),
+          body.findings,
+          body.impression,
+        );
       };
       if (tmpl && hasBody) {
         useFresh(tmpl);
@@ -2098,7 +2128,19 @@ export default function DicomViewerModal({
     const sys = RADIOLOGY_TEMPLATES.find((t) => t.id === tId);
     if (sys) {
       const body = parseTemplateBody(sys.findings, sys.impression);
-      commitTemplateBody(part, currentFindings, currentImpression, tId, sys.title, body.findings, body.impression);
+      commitTemplateBody(
+        part,
+        currentFindings,
+        currentImpression,
+        tId,
+        templateReportHeader({
+          reportHeader: sys.title,
+          modality: report?.modality || sys.category,
+          bodyPart: sys.bodyPart || part,
+        }),
+        body.findings,
+        body.impression,
+      );
       return;
     }
     setStatusToast('Template not found.');
@@ -3350,8 +3392,14 @@ export default function DicomViewerModal({
                   impression={impressionText}
                   onFindingsChange={setFindingText}
                   onImpressionChange={setImpressionText}
-                  title={(report?.bodyParts?.length || 0) <= 1 ? reportTitle : undefined}
-                  onTitleChange={(report?.bodyParts?.length || 0) <= 1 ? setReportTitle : undefined}
+                  title={
+                    canEditReportHeader && (report?.bodyParts?.length || 0) <= 1 ? reportTitle : undefined
+                  }
+                  onTitleChange={
+                    canEditReportHeader && !reportLocked && (report?.bodyParts?.length || 0) <= 1
+                      ? (v) => setReportTitle(sanitizeStudyReportHeader(v))
+                      : undefined
+                  }
                   scale={sheetScale}
                   onPageCount={setSheetPageCount}
                   focusFindingsKey={isOpen && report?.id ? `${report.id}:${isOpen ? '1' : '0'}` : null}

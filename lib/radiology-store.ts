@@ -251,6 +251,8 @@ export interface DocTemplate {
   centerName: string;
   modality: string;
   bodyPart?: string;
+  /** Study title on the report page (not the template nickname in `title`). */
+  reportHeader?: string;
   findings?: string;
   impression?: string;
   content?: string;
