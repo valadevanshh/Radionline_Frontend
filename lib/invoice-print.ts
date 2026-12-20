@@ -221,7 +221,7 @@ export function buildInvoicePrintHtml(payload: InvoicePrintPayload): string {
     <div class="billto">
       <div class="lbl">Bill to</div>
       <div class="name">${esc(payload.partyName)}</div>
-      <div class="sub">${esc(payload.partyType === 'doctor' ? 'Doctor payout statement' : 'Centre billing statement')}</div>
+      <div class="sub">${esc(payload.partyType === 'doctor' ? 'Doctor payout statement' : payload.partyType === 'referrer' ? 'Referral payout statement' : 'Centre billing statement')}</div>
     </div>
     <table>
       <thead>

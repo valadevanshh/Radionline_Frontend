@@ -198,6 +198,8 @@ export interface XRayReport {
   modality?: string;
   referringPhysicianId: string;
   referringPhysicianName: string;
+  referralPersonId?: string | null;
+  referralAmount?: number | null;
   assignedDoctorId?: string;
   assignedDoctorName?: string;
   assignedDoctorDegree?: string;

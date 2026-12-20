@@ -172,7 +172,7 @@ export default function DashboardOverview({ data, range, session, loading, error
           </div>
           {rev && (
             <div className="flex items-center gap-x-5 gap-y-1 flex-wrap">
-              {([['Billing', rev.centerBilling, 'text-sky-700'], ['Payouts', rev.doctorPayouts, 'text-violet-700'], ['Net', rev.net, 'text-emerald-700']] as const).map(([k, v, c]) => (
+              {([['Billing', rev.centerBilling, 'text-sky-700'], ['Doctor', rev.doctorPayouts, 'text-violet-700'], ['Referral', rev.referralPayouts || 0, 'text-amber-700'], ['Profit', rev.net, 'text-emerald-700']] as const).map(([k, v, c]) => (
                 <div key={k} className="leading-tight">
                   <div className="text-[10px] uppercase tracking-wider text-slate-400">{k}</div>
                   <div className={`text-sm font-bold tabular-nums ${c}`}>{'\u20B9'}{(Number(v) || 0).toLocaleString('en-IN')}</div>

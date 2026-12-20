@@ -18,7 +18,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { RadiologyStore, XRayReport, Doctor, RadiologyCenter } from '@/lib/radiology-store';
-import { ApiClient, apiErrorMessage, isPendingApproval, resolveMediaUrl, CenterReferrer } from '@/lib/api-client';
+import { ApiClient, apiErrorMessage, isPendingApproval, resolveMediaUrl, CenterReferrer, CenterReferralAssignment } from '@/lib/api-client';
 import { centerIdsWith } from '@/lib/access';
 import { generateUUID, isUUID, formatPatientDisplayId } from '@/lib/uuid';
 import PatientAgeGender, { AGE_MAX } from '@/components/PatientAgeGender';
@@ -304,14 +304,20 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
     if (!centerId) { setReferrers([]); return; }
     let alive = true;
     ApiClient.getCenterReferrers(centerId).then((r) => { if (alive) setReferrers(Array.isArray(r) ? r : []); }).catch(() => { if (alive) setReferrers([]); });
+    ApiClient.getCenterReferralAssignments(centerId).then((r) => { if (alive) setReferralAssignments(Array.isArray(r) ? r : []); }).catch(() => { if (alive) setReferralAssignments([]); });
     return () => { alive = false; };
   }, [centerId]);
+  useEffect(() => { setIsSuperAdmin(RadiologyStore.getSession()?.role === 'SUPER_ADMIN'); }, []);
   const [modality, setModality] = useState<string>('X-Ray');
   const [modalityChoices, setModalityChoices] = useState<string[]>([...STUDY_MODALITY_OPTIONS]);
   const [studies, setStudies] = useState<StudyDraft[]>([newStudy()]);
   const [isUrgent, setIsUrgent] = useState(false);
   const [isPortable, setIsPortable] = useState(false);
   const [referringDoctor, setReferringDoctor] = useState('');
+  const [referralAssignments, setReferralAssignments] = useState<CenterReferralAssignment[]>([]);
+  const [referralAmount, setReferralAmount] = useState('');
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const matchedReferral = referralAssignments.find((a) => stripDr(a.name || '').toUpperCase() === stripDr(referringDoctor).toUpperCase());
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [sendTo, setSendTo] = useState('ALL');
@@ -414,6 +420,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
       setIsUrgent(!!initialReport.isUrgent);
       setIsPortable(!!initialReport.isPortable);
       setReferringDoctor(stripDr(initialReport.referringPhysicianName || ''));
+      setReferralAmount(initialReport.referralAmount != null ? String(initialReport.referralAmount) : '');
       setPhone(initialReport.phone || '');
       setNotes(initialReport.clinicalNotes || '');
       setSendTo(initialReport.assignedDoctorIds?.[0] || initialReport.assignedDoctorId || 'ALL');
@@ -433,6 +440,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
       setIsUrgent(false);
       setIsPortable(false);
       setReferringDoctor('');
+      setReferralAmount('');
       setPhone('');
       setNotes('');
       setSendTo('ALL');
@@ -510,6 +518,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
     setIsUrgent(false);
     setIsPortable(false);
     setReferringDoctor('');
+    setReferralAmount('');
     setPhone('');
     setNotes('');
     setSendTo('ALL');
@@ -705,6 +714,11 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
           gender: gender as Gender,
           phone: phone.trim(),
           referringPhysicianName: withDr(referringDoctor),
+          ...(isSuperAdmin
+            ? (referralAmount.trim()
+              ? { referralAmount: Number(referralAmount) || 0 }
+              : { referralAmountClear: true })
+            : {}),
           clinicalNotes: notes,
           isUrgent,
           isPortable,
@@ -819,8 +833,10 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
         phone: phone.trim(),
         radiologyCenterId: centerId,
         radiologyCenterName: center ? center.centerName : 'RADIOLOGY CENTER',
-        referringPhysicianId: 'ref-doc-1',
+        referringPhysicianId: matchedReferral?.referralPersonId || 'ref-doc-1',
         referringPhysicianName: withDr(referringDoctor, true),
+        referralPersonId: matchedReferral?.referralPersonId,
+        ...(isSuperAdmin && referralAmount.trim() ? { referralAmount: Number(referralAmount) || 0 } : {}),
         assignedDoctorId: isAll ? 'ALL' : sendTo,
         assignedDoctorName: isAll ? 'ALL DOCTORS (Broadcast)' : doc?.fullName || 'ALL DOCTORS',
         assignedDoctorIds: isAll ? ['ALL'] : [sendTo],
@@ -1481,7 +1497,26 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                     />
                     <datalist id="up-ref-list">
                       {referrers.map((r) => <option key={r.name} value={stripDr(r.name)} />)}
+                      {referralAssignments.map((r) => <option key={r.referralPersonId} value={stripDr(r.name || '')} />)}
                     </datalist>
+                    {isSuperAdmin && matchedReferral && (
+                      <div className="mt-1.5">
+                        <FieldLabel htmlFor="up-ref-amount">Referral amount for this report (₹)</FieldLabel>
+                        <input
+                          id="up-ref-amount"
+                          type="number"
+                          min={0}
+                          value={referralAmount}
+                          onChange={(e) => setReferralAmount(e.target.value)}
+                          placeholder={matchedReferral.amountType === 'percent' ? `${matchedReferral.amountValue || 0}% of centre charge` : `Centre amount ₹${matchedReferral.amountValue || 0}`}
+                          style={compactField}
+                          data-testid="report-referral-amount"
+                        />
+                        <div className="mt-1 text-[11px] text-slate-500">
+                          Leave blank to use the centre amount. Profit = centre charge − doctor payout − this referral amount.
+                        </div>
+                      </div>
+                    )}
                     {hasDrPrefix(referringDoctor) && (
                       <div className="mt-1 text-[11px] font-semibold text-amber-700" data-testid="dr-hint">{DR_HINT}</div>
                     )}

@@ -47,7 +47,7 @@ export async function exportInvoiceExcel(
 
   const meta: [string, string | number][] = [
     ['Invoice', invoice.id],
-    [invoice.partyType === 'doctor' ? 'Doctor' : 'Centre', invoice.partyName],
+    [invoice.partyType === 'doctor' ? 'Doctor' : invoice.partyType === 'referrer' ? 'Referral person' : 'Centre', invoice.partyName],
     ['Billing month', invoice.billingPeriod],
     ...(invoice.serviceDate ? ([['Service day', invoice.serviceDate]] as [string, string][]) : []),
     ['Status', String(invoice.status || '').toUpperCase()],
@@ -118,7 +118,7 @@ export async function exportInvoiceListExcel(rows: Row[], label: string) {
     sum += amt;
     ws.addRow([
       String(r.partyName || ''),
-      r.partyType === 'doctor' ? 'Doctor' : 'Centre',
+      r.partyType === 'doctor' ? 'Doctor' : r.partyType === 'referrer' ? 'Referral' : 'Centre',
       String(r.billingPeriod || ''),
       amt,
       String(r.status || '').toUpperCase(),

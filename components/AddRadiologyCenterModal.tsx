@@ -4,12 +4,13 @@ import ProfileDocuments from '@/components/ProfileDocuments';
 import type { ProfileDocument } from '@/lib/profile-documents';
 import React, { useState, useEffect } from 'react';
 import { X, Building, Check, FileImage, Key, Lock, Eye, EyeOff, Wand2 } from 'lucide-react';
-import { RadiologyCenter } from '@/lib/radiology-store';
+import { RadiologyCenter, RadiologyStore } from '@/lib/radiology-store';
+import { ApiClient, CenterReferralAssignment, ReferralPerson } from '@/lib/api-client';
 
 interface AddRadiologyCenterModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (center: Omit<RadiologyCenter, 'id' | 'createdAt'> & { id?: string }) => void | boolean | Promise<void | boolean>;
+  onSave: (center: Omit<RadiologyCenter, 'id' | 'createdAt'> & { id?: string; referralAssignments?: CenterReferralAssignment[] }) => void | boolean | Promise<void | boolean>;
   /** Edit mode: prefill from this centre; blank password keeps the current one. */
   initial?: RadiologyCenter | null;
 }
@@ -34,6 +35,9 @@ export default function AddRadiologyCenterModal({
   const [contactNumber, setContactNumber] = useState('');
   const [address, setAddress] = useState('');
   const [headerFileName, setHeaderFileName] = useState('');
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [people, setPeople] = useState<ReferralPerson[]>([]);
+  const [assignments, setAssignments] = useState<CenterReferralAssignment[]>([]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -47,6 +51,16 @@ export default function AddRadiologyCenterModal({
     setContactNumber(initial?.contactNumber || '');
     setAddress(initial?.address || '');
     setHeaderFileName('');
+    const admin = RadiologyStore.getSession()?.role === 'SUPER_ADMIN';
+    setIsSuperAdmin(admin);
+    setAssignments([]);
+    if (!admin) return;
+    ApiClient.getReferralPersons().then(setPeople).catch(() => setPeople([]));
+    if (initial?.id) {
+      ApiClient.getCenterReferralAssignments(initial.id)
+        .then((rows) => setAssignments(Array.isArray(rows) ? rows : []))
+        .catch(() => setAssignments([]));
+    }
   }, [isOpen, initial]);
 
   if (!isOpen) return null;
@@ -85,7 +99,8 @@ export default function AddRadiologyCenterModal({
           contactNumber,
           address,
           headerTemplateUrl: initial.headerTemplateUrl,
-        } as Omit<RadiologyCenter, 'id' | 'createdAt'> & { id?: string });
+          ...(isSuperAdmin ? { referralAssignments: assignments.filter((a) => a.referralPersonId) } : {}),
+        });
         if (success === false) return;
         onClose();
         return;
@@ -105,6 +120,7 @@ export default function AddRadiologyCenterModal({
         headerTemplateUrl: headerFileName
           ? `https://placehold.co/1000x200/009ef7/ffffff.png?text=${encodeURIComponent(centerName)}`
           : 'https://placehold.co/1000x200/009ef7/ffffff.png?text=RADIOLOGY+CENTER',
+        ...(isSuperAdmin ? { referralAssignments: assignments.filter((a) => a.referralPersonId) } : {}),
       });
 
       if (success === false) return;
@@ -290,6 +306,53 @@ export default function AddRadiologyCenterModal({
               </p>
             </div>
           </div>
+
+          {isSuperAdmin && (
+            <div className="pt-2 border-t border-slate-200 space-y-2" data-testid="center-referral-assignments">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-slate-700">Referral persons</div>
+                  <p className="text-[11px] text-slate-500">Amount we pay this person for each report from this centre. Add people first under Referral Persons.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAssignments((prev) => [...prev, { referralPersonId: '', amountType: 'fixed', amountValue: 0 }])}
+                  className="px-2 py-1 text-[11px] font-semibold border border-slate-300 bg-white"
+                >
+                  Add
+                </button>
+              </div>
+              {assignments.map((row, idx) => (
+                <div key={`${row.referralPersonId}-${idx}`} className="grid grid-cols-1 sm:grid-cols-[1fr_90px_90px_auto] gap-2">
+                  <select
+                    value={row.referralPersonId}
+                    onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, referralPersonId: e.target.value } : item))}
+                    className="px-2 py-2 border border-slate-300 bg-white text-xs"
+                  >
+                    <option value="">Select person</option>
+                    {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  <select
+                    value={row.amountType || 'fixed'}
+                    onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, amountType: e.target.value as 'fixed' | 'percent' } : item))}
+                    className="px-2 py-2 border border-slate-300 bg-white text-xs"
+                  >
+                    <option value="fixed">₹ / report</option>
+                    <option value="percent">% of charge</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    value={row.amountValue ?? 0}
+                    onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, amountValue: Number(e.target.value) || 0 } : item))}
+                    className="px-2 py-2 border border-slate-300 bg-white text-xs"
+                    aria-label="Referral amount"
+                  />
+                  <button type="button" onClick={() => setAssignments((prev) => prev.filter((_, i) => i !== idx))} className="px-2 py-1 text-[11px] text-rose-700">Remove</button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <ProfileDocuments title="Center Documents" value={documents} onChange={setDocuments} onBusyChange={setReadingDocuments} disabled={submitting} />
 

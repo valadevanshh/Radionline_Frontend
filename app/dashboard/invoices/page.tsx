@@ -39,7 +39,7 @@ type InvoiceRow = {
 export default function SuperAdminInvoicesPage() {
   const confirm = useConfirm();
   const currentPeriod = useMemo(() => currentBillingPeriodIST(), []);
-  const [tab, setTab] = useState<'center' | 'doctor'>('center');
+  const [tab, setTab] = useState<'center' | 'doctor' | 'referrer'>('center');
   const [viewMode, setViewMode] = useState<'monthly' | 'day'>('monthly');
   const [dayFilter, setDayFilter] = useState('');
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
@@ -70,7 +70,7 @@ export default function SuperAdminInvoicesPage() {
     try {
       const [inv, per, pr, centers] = await Promise.all([
         ApiClient.getInvoices({
-          partyType: tab === 'center' ? 'center' : 'doctor',
+          partyType: tab,
           period: periodFilter || undefined,
           status: statusFilter || undefined,
         }),
@@ -358,7 +358,7 @@ export default function SuperAdminInvoicesPage() {
 
         {/* Tabs */}
         <div className="flex items-center gap-2 border-b border-slate-200">
-          {(['center', 'doctor'] as const).map((t) => (
+          {(['center', 'doctor', 'referrer'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -373,7 +373,7 @@ export default function SuperAdminInvoicesPage() {
                   : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              {t === 'center' ? 'Center Invoices' : 'Doctor Invoices'}
+              {t === 'center' ? 'Center Invoices' : t === 'doctor' ? 'Doctor Invoices' : 'Referral Invoices'}
             </button>
           ))}
         </div>
