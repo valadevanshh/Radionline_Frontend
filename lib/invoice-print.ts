@@ -10,6 +10,8 @@ export type InvoicePrintStudy = {
   amount?: number;
   description?: string;
   centerName?: string;
+  doctorId?: string;
+  doctorName?: string;
 };
 
 export type InvoicePrintDay = {

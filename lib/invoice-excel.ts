@@ -2,6 +2,7 @@
  * t83: Excel (.xlsx) export of invoices (exceljs, loaded on demand so it stays out of the main bundle).
  */
 import type { InvoicePrintPayload, InvoicePrintStudy } from '@/lib/invoice-print';
+import { cleanDr } from '@/lib/doctor-name';
 
 type Row = Record<string, unknown>;
 
@@ -61,24 +62,45 @@ export async function exportInvoiceExcel(
   });
   ws.addRow([]);
 
-  const cols = ['Service date', 'Patient', 'Body part', 'Modality', 'Study #', 'Centre', 'Description', 'Amount (INR)'];
+  const showDoctor = invoice.partyType !== 'doctor';
+  const cols = showDoctor
+    ? ['Service date', 'Patient', 'Doctor', 'Body part', 'Modality', 'Study #', 'Centre', 'Description', 'Amount (INR)']
+    : ['Service date', 'Patient', 'Body part', 'Modality', 'Study #', 'Centre', 'Description', 'Amount (INR)'];
   styleHeader(ws.addRow(cols));
   for (const l of lines) {
-    ws.addRow([
-      l.serviceDate || '',
-      l.patientName || '',
-      l.bodyPart || '',
-      l.modality || '',
-      l.studyIndex ?? '',
-      l.centerName || '',
-      l.description || '',
-      Number(l.amount || 0),
-    ]);
+    ws.addRow(
+      showDoctor
+        ? [
+            l.serviceDate || '',
+            l.patientName || '',
+            cleanDr(l.doctorName) || l.doctorName || '',
+            l.bodyPart || '',
+            l.modality || '',
+            l.studyIndex ?? '',
+            l.centerName || '',
+            l.description || '',
+            Number(l.amount || 0),
+          ]
+        : [
+            l.serviceDate || '',
+            l.patientName || '',
+            l.bodyPart || '',
+            l.modality || '',
+            l.studyIndex ?? '',
+            l.centerName || '',
+            l.description || '',
+            Number(l.amount || 0),
+          ],
+    );
   }
-  const tr = ws.addRow(['', '', '', '', '', '', 'Total', total]);
+  const amountCol = showDoctor ? 9 : 8;
+  const tr = ws.addRow(
+    showDoctor ? ['', '', '', '', '', '', '', 'Total', total] : ['', '', '', '', '', '', 'Total', total],
+  );
   tr.font = { bold: true };
-  [14, 24, 22, 12, 8, 22, 40, 14].forEach((w, i) => (ws.getColumn(i + 1).width = w));
-  ws.getColumn(8).numFmt = '#,##0';
+  const widths = showDoctor ? [14, 24, 26, 22, 12, 8, 22, 40, 14] : [14, 24, 22, 12, 8, 22, 40, 14];
+  widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  ws.getColumn(amountCol).numFmt = '#,##0';
 
   const scope = invoice.serviceDate ? invoice.serviceDate : invoice.billingPeriod;
   await saveWorkbook(wb, `invoice-${safe(invoice.partyName)}-${safe(scope)}.xlsx`);
