@@ -23,6 +23,15 @@ async function saveWorkbook(wb: import('exceljs').Workbook, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/** Referral doctor for one invoice row. Blank names become ---. */
+export function referralDoctorCell(name?: string | null): string {
+  const raw = String(name || '').trim();
+  if (!raw) return '---';
+  const cleaned = (cleanDr(raw) || raw).trim();
+  const withoutTitle = cleaned.replace(/^(?:dr\.?|doctor)\s*$/i, '').trim();
+  return withoutTitle ? cleaned : '---';
+}
+
 function styleHeader(row: import('exceljs').Row) {
   row.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   row.eachCell((c) => {
@@ -62,18 +71,18 @@ export async function exportInvoiceExcel(
   });
   ws.addRow([]);
 
-  const showDoctor = invoice.partyType !== 'doctor';
-  const cols = showDoctor
-    ? ['Service date', 'Patient', 'Doctor', 'Body part', 'Modality', 'Study #', 'Centre', 'Description', 'Amount (INR)']
+  const showReferralDoctor = invoice.partyType !== 'doctor';
+  const cols = showReferralDoctor
+    ? ['Service date', 'Patient', 'Referral doctor', 'Body part', 'Modality', 'Study #', 'Centre', 'Description', 'Amount (INR)']
     : ['Service date', 'Patient', 'Body part', 'Modality', 'Study #', 'Centre', 'Description', 'Amount (INR)'];
   styleHeader(ws.addRow(cols));
   for (const l of lines) {
     ws.addRow(
-      showDoctor
+      showReferralDoctor
         ? [
             l.serviceDate || '',
             l.patientName || '',
-            cleanDr(l.doctorName) || l.doctorName || '',
+            referralDoctorCell(l.referringPhysicianName),
             l.bodyPart || '',
             l.modality || '',
             l.studyIndex ?? '',
@@ -93,12 +102,12 @@ export async function exportInvoiceExcel(
           ],
     );
   }
-  const amountCol = showDoctor ? 9 : 8;
+  const amountCol = showReferralDoctor ? 9 : 8;
   const tr = ws.addRow(
-    showDoctor ? ['', '', '', '', '', '', '', 'Total', total] : ['', '', '', '', '', '', 'Total', total],
+    showReferralDoctor ? ['', '', '', '', '', '', '', 'Total', total] : ['', '', '', '', '', '', 'Total', total],
   );
   tr.font = { bold: true };
-  const widths = showDoctor ? [14, 24, 26, 22, 12, 8, 22, 40, 14] : [14, 24, 22, 12, 8, 22, 40, 14];
+  const widths = showReferralDoctor ? [14, 24, 26, 22, 12, 8, 22, 40, 14] : [14, 24, 22, 12, 8, 22, 40, 14];
   widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
   ws.getColumn(amountCol).numFmt = '#,##0';
 

@@ -12,6 +12,7 @@ export type InvoicePrintStudy = {
   centerName?: string;
   doctorId?: string;
   doctorName?: string;
+  referringPhysicianName?: string;
 };
 
 export type InvoicePrintDay = {
