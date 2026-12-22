@@ -14,6 +14,7 @@ import {
   Clock,
   Trash2,
   Eye,
+  Image as ImageIcon,
   FileEdit,
   BookmarkPlus,
   X,
@@ -32,7 +33,7 @@ import {
   formatDateDDMMYYYY,
 } from '@/lib/radiology-store';
 import { ApiClient, getAccessToken, WS_BASE_URL, apiErrorMessage, isPendingApproval } from '@/lib/api-client';
-import { canDeleteRecords, canEditCase, canOpenPacsWorkspace, canUploadCase, canViewCenterReports, canWriteTemplates, showCenterColumn } from '@/lib/access';
+import { canDeleteRecords, canEditCase, canOpenPacsWorkspace, canUploadCase, canViewCaseImages, canViewCenterReports, canWriteTemplates, showCenterColumn } from '@/lib/access';
 import CaseActivityPanel from '@/components/CaseActivityPanel';
 import { RowChatButton, RowEditButton } from '@/components/CaseRowButtons';
 import { toast } from '@/components/ui/Toast';
@@ -53,6 +54,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { UrgentBadge, PortableBadge } from '@/components/ui/CaseFlags';
 import StudyThumbsRow from '@/components/StudyThumbsRow';
+import CaseImagesModal from '@/components/CaseImagesModal';
 import { isReportReady } from '@/lib/report-status';
 import { printLabels } from '@/lib/print-label';
 
@@ -176,6 +178,7 @@ function AllPatientReportsContent() {
   // Row actions: Edit (patient details) and Chat (case activity thread)
   const [editTarget, setEditTarget] = useState<XRayReport | null>(null);
   const [chatTarget, setChatTarget] = useState<XRayReport | null>(null);
+  const [imagesTarget, setImagesTarget] = useState<XRayReport | null>(null);
   // Row selection (Print Label) and expanded rows (studies + thumbnails)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
@@ -443,6 +446,7 @@ function AllPatientReportsContent() {
   const showCenter = showCenterColumn(session);
   const isDoctor = session?.role === 'DOCTOR';
   const canPacs = canOpenPacsWorkspace(session);
+  const canViewImages = canViewCaseImages(session);
 
 
 
@@ -772,12 +776,14 @@ function AllPatientReportsContent() {
                 showCenter={showCenter}
                 isDoctor={isDoctor}
                 canPacs={canPacs}
+                canViewImages={canViewImages}
                 canEdit={canEditCase(session, report)}
                 canDelete={canDeleteRecords(session)}
                 viewDisabled={!canViewCenterReports(session)}
                 pendingAge={<PendingAge createdAt={report.createdAt} />}
                 onSelectOption={handleSelectReportOption}
                 onOpenViewer={openWorkspace}
+                onViewImages={setImagesTarget}
                 onChat={setChatTarget}
                 onEdit={setEditTarget}
                 onDelete={handleDeleteReport}
@@ -925,6 +931,20 @@ function AllPatientReportsContent() {
                               : 'Centre is frozen — viewing reports is disabled'
                           }
                         />
+
+                        {canViewImages && (
+                          <button
+                            type="button"
+                            onClick={() => setImagesTarget(report)}
+                            disabled={!canViewCenterReports(session)}
+                            className="inline-flex items-center justify-center p-2 rounded-lg border border-[#009ef7]/40 bg-white text-[#009ef7] hover:bg-[#009ef7] hover:text-white transition-all shrink-0 cursor-pointer shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed"
+                            title="View uploaded images"
+                            aria-label="View images"
+                            data-testid="row-images"
+                          >
+                            <ImageIcon className="w-4 h-4" />
+                          </button>
+                        )}
 
                         {canPacs && (
                           <button
@@ -1075,6 +1095,10 @@ function AllPatientReportsContent() {
         onSave={() => undefined}
         onUpdated={handleCaseEdited}
       />
+
+      {imagesTarget && (
+        <CaseImagesModal report={imagesTarget} onClose={() => setImagesTarget(null)} />
+      )}
 
       {/* Row Chat: the case's activity thread */}
       {chatTarget && (
