@@ -62,6 +62,7 @@ import {
   MoreVertical,
   MessageSquare,
   ChevronUp,
+  Paperclip,
 } from 'lucide-react';
 import { XRayReport, RadiologyStore, DocTemplate, RadiologyCenter, Doctor } from '@/lib/radiology-store';
 import { formatPatientDisplayId } from '@/lib/uuid';
@@ -83,6 +84,12 @@ const SHEET_FONT_STACKS: Record<string, string> = {
 };
 const SHEET_FONT_PT: Record<string, number> = { 'text-xs': 11, 'text-sm': 13, 'text-base': 15 };
 import { reportImageUrls } from '@/lib/report-images';
+import ImageLightbox, { type LightboxItem } from '@/components/ImageLightbox';
+import {
+  historyAttachmentKind,
+  historyAttachmentName,
+  historyAttachmentUrls,
+} from '@/lib/history-attachments';
 import { ApiClient, resolveMediaUrl, apiErrorMessage, publicReportLink, getAccessToken, WS_BASE_URL, type ImageAnnotation } from '@/lib/api-client';
 import { canWriteTemplates } from '@/lib/access';
 import {
@@ -320,6 +327,7 @@ export default function DicomViewerModal({
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [historyPreview, setHistoryPreview] = useState<number | null>(null);
   const [isLgLayout, setIsLgLayout] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
@@ -689,6 +697,21 @@ export default function DicomViewerModal({
     // Use report.id so a parent re-render with a new object reference cannot wipe a
     // template the doctor just selected (title applied, findings cleared).
   }, [report?.id, isOpen]);
+
+  const historyFiles = React.useMemo(() => historyAttachmentUrls(report), [report]);
+
+  const historyLightboxItems: LightboxItem[] = historyFiles.map((url, idx) => {
+    const kind = historyAttachmentKind(url);
+    const name = historyAttachmentName(url, idx);
+    return {
+      key: url,
+      name,
+      downloadName: name,
+      kind,
+      imageUrl: kind === 'image' ? url : null,
+      pdfUrl: kind === 'pdf' ? url : null,
+    };
+  });
 
   const seriesList = React.useMemo(() => {
     if (report) {
@@ -2400,7 +2423,7 @@ export default function DicomViewerModal({
         </div>
       </div>
 
-      {/* History notes — single collapsible line */}
+      {/* History notes and centre history attachments */}
       {report && (
         <div className={`border-b shrink-0 print:hidden no-print ${
           theme === 'dark' ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
@@ -2417,11 +2440,49 @@ export default function DicomViewerModal({
             <span className={`truncate ${historyExpanded ? 'hidden' : ''}`}>
               {report.clinicalNotes || 'No prior clinical history recorded.'}
             </span>
+            {historyFiles.length > 0 && (
+              <span className={`ml-auto shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold ${
+                theme === 'dark' ? 'text-sky-300' : 'text-[#009ef7]'
+              }`}>
+                <Paperclip className="w-3 h-3" />
+                {historyFiles.length} attachment{historyFiles.length === 1 ? '' : 's'}
+              </span>
+            )}
           </button>
           {historyExpanded && (
             <p className={`px-3 pb-2 pl-9 text-[13px] leading-relaxed ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
               {report.clinicalNotes || 'No prior clinical history recorded.'}
             </p>
+          )}
+          {historyFiles.length > 0 && (
+            <div className="px-3 pb-2 pl-9 flex flex-wrap gap-2" data-testid="history-attachments">
+              {historyFiles.map((url, idx) => {
+                const kind = historyAttachmentKind(url);
+                const name = historyAttachmentName(url, idx);
+                return (
+                  <button
+                    key={url}
+                    type="button"
+                    data-testid="history-attachment"
+                    onClick={() => setHistoryPreview(idx)}
+                    className={`inline-flex items-center gap-2 max-w-[220px] rounded-md border px-2 py-1 text-left text-[11px] font-semibold ${
+                      theme === 'dark'
+                        ? 'border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                    title={name}
+                  >
+                    {kind === 'image' ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={url} alt="" className="w-8 h-8 rounded object-cover bg-slate-100" />
+                    ) : (
+                      <FileText className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="truncate">{name}</span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
@@ -3529,6 +3590,14 @@ export default function DicomViewerModal({
             </div>
           </div>
         </div>
+      )}
+      {historyPreview != null && historyLightboxItems[historyPreview] && (
+        <ImageLightbox
+          items={historyLightboxItems}
+          index={historyPreview}
+          onIndex={setHistoryPreview}
+          onClose={() => setHistoryPreview(null)}
+        />
       )}
       {leaveGuardOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4 print:hidden no-print">
