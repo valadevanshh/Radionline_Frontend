@@ -27,6 +27,14 @@ export function sanitizeStudyReportHeader(title?: string | null): string {
     .trim();
 }
 
+/** Patient report header: the centre-selected study label, including the view. */
+export function caseStudyReportHeader(
+  modality?: string | null,
+  bodyPart?: string | null,
+): string {
+  return formatStudyReportHeader(modality, bodyPart);
+}
+
 /** Header to apply when a template is selected (never the template nickname / name). */
 export function templateReportHeader(template: {
   reportHeader?: string | null;

@@ -7,6 +7,7 @@ import { Printer, ShieldCheck } from 'lucide-react';
 import { fetchPublicReport, resolveMediaUrl, type PublicReport } from '@/lib/api-client';
 import { printReportElement, type PrintReportPayload, formatReportAge, buildReportDownloadTitle } from '@/lib/print-helper';
 import PaginatedReport from '@/components/PaginatedReport';
+import { caseStudyReportHeader } from '@/lib/report-title';
 import { usableSignatureUrl } from '@/components/DoctorSignatureForm';
 
 const DASH = '\u2014';
@@ -83,7 +84,7 @@ export default function PublicReportPage() {
     modality: study.modality,
     studyParts: study.bodyPart,
     clinicalHistory: study.clinicalHistory,
-    studies: [{ title: study.title, technique: study.technique, findings: study.findings, impression: study.impression }],
+    studies: [{ title: caseStudyReportHeader(study.modality, study.bodyPart), technique: study.technique, findings: study.findings, impression: study.impression }],
     doctorName: signer.name || '',
     doctorDegree: signer.degree || '',
     doctorRegNo: signer.registrationNumber || '',

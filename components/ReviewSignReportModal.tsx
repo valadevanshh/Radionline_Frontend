@@ -10,7 +10,7 @@ import { MODALITY_OPTIONS } from '@/lib/radiology-templates';
 import { ApiClient, apiErrorMessage, resolveMediaUrl } from '@/lib/api-client';
 import { canWriteTemplates, useSession } from '@/lib/access';
 import { formatReportPatientId } from '@/lib/report-patient-id';
-import { formatStudyReportHeader, sanitizeStudyReportHeader } from '@/lib/report-title';
+import { caseStudyReportHeader } from '@/lib/report-title';
 import ReportTemplateModal from '@/components/ReportTemplateModal';
 import { UrgentBadge, PortableBadge } from '@/components/ui/CaseFlags';
 
@@ -304,9 +304,10 @@ export default function ReviewSignReportModal({
                     clinicalHistory: report.clinicalNotes || 'Not provided.',
                     studies: [
                       {
-                        title:
-                          sanitizeStudyReportHeader(report.studies?.[0]?.title) ||
-                          formatStudyReportHeader(report.modality, report.bodyParts?.join(', ') || 'STUDY'),
+                        title: caseStudyReportHeader(
+                          report.modality,
+                          report.studies?.[0]?.bodyPart || report.bodyParts?.[0] || 'STUDY',
+                        ),
                         technique: 'Standard radiography',
                         findings: findings || report.findings || '',
                         impression: impression || report.impression || '',

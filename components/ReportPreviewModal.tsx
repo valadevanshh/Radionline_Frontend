@@ -11,7 +11,7 @@ import { ApiClient, publicReportLink, resolveMediaUrl } from '@/lib/api-client';
 import { usableSignatureUrl } from '@/components/DoctorSignatureForm';
 import { centerLetterheads } from '@/lib/report-layout';
 import { reportImageUrls } from '@/lib/report-images';
-import { formatStudyReportHeader, sanitizeStudyReportHeader } from '@/lib/report-title';
+import { caseStudyReportHeader } from '@/lib/report-title';
 
 interface ReportPreviewModalProps {
   isOpen: boolean;
@@ -138,9 +138,10 @@ export default function ReportPreviewModal({
     clinicalHistory: (activeStudy as any)?.clinicalHistory || report.clinicalNotes || 'Not provided.',
     studies: [
       {
-        title:
-          sanitizeStudyReportHeader(activeStudy?.title) ||
-          formatStudyReportHeader(activeStudy?.modality || report.modality, activeBodyPart),
+        title: caseStudyReportHeader(
+          activeStudy?.modality || report.modality,
+          activeStudy?.bodyPart || activeBodyPart,
+        ),
         technique: activeStudy?.technique || 'Standard radiography',
         findings: findingText,
         impression: impressionText,

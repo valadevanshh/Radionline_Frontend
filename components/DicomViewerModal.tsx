@@ -101,8 +101,8 @@ import {
   writeActivePartText,
 } from '@/lib/template-match';
 import {
+  caseStudyReportHeader,
   formatStudyReportHeader,
-  sanitizeStudyReportHeader,
   templateReportHeader,
 } from '@/lib/report-title';
 import { stripImpressionBullets } from '@/lib/impression-text';
@@ -622,8 +622,7 @@ export default function DicomViewerModal({
     setFindingText(next.editorFindings);
     setImpressionText(next.editorImpression);
     setReportTitle(
-      sanitizeStudyReportHeader(report.studies?.find((study) => study.bodyPart === newPart)?.title) ||
-        formatStudyReportHeader(report.modality, newPart),
+      caseStudyReportHeader(report.modality, newPart),
     );
     setSelectedTemplateId('blank');
   };
@@ -682,8 +681,7 @@ export default function DicomViewerModal({
 
       const firstPart = parts[startIdx];
       setReportTitle(
-        sanitizeStudyReportHeader(caseStudies.find((study) => study.bodyPart === firstPart)?.title) ||
-          formatStudyReportHeader(report.modality, firstPart),
+        caseStudyReportHeader(report.modality, firstPart),
       );
       setFindingText(saved.findings[firstPart] || '');
       setImpressionText(loadedImpressions[firstPart] || '');
@@ -1860,14 +1858,7 @@ export default function DicomViewerModal({
   const sheetParts = report?.bodyParts?.length ? report.bodyParts : ['STUDY'];
   const sheetActivePart = sheetParts[Math.min(activeBodyPartIdx, sheetParts.length - 1)] || sheetParts[0];
   const ageSexLabel = `${patientAge} / ${patientGender && patientGender !== '\u2014' ? patientGender.charAt(0).toUpperCase() : '\u2014'}`;
-  const canEditReportHeader =
-    viewerSession?.role === 'DOCTOR' || viewerSession?.role === 'SUPER_ADMIN';
-  const sheetTitleFor = (part: string) => {
-    if ((report?.bodyParts?.length || 0) <= 1 && reportTitle.trim()) {
-      return sanitizeStudyReportHeader(reportTitle) || formatStudyReportHeader(studyModality, part);
-    }
-    return formatStudyReportHeader(studyModality, part);
-  };
+  const sheetTitleFor = (part: string) => caseStudyReportHeader(studyModality, part);
   const sheetTechniqueFor = (part: string) =>
     (part === sheetActivePart && techniqueText) ||
     techniqueByPart[part] ||
@@ -2050,11 +2041,7 @@ export default function DicomViewerModal({
       setFindingText(findings);
       setImpressionText(impression);
       setSelectedTemplateId(templateKey);
-      if (templateKey === 'blank') {
-        setReportTitle(formatStudyReportHeader(report?.modality, part));
-      } else if (title && (report?.bodyParts?.length || 0) <= 1) {
-        setReportTitle(sanitizeStudyReportHeader(title) || formatStudyReportHeader(report?.modality, part));
-      }
+      setReportTitle(caseStudyReportHeader(report?.modality, part));
       setTemplateApplyKey((k) => k + 1);
       // Show the newly loaded body immediately, including on the PACS mobile layout.
       setMobileActiveView('report');
@@ -3453,14 +3440,6 @@ export default function DicomViewerModal({
                   impression={impressionText}
                   onFindingsChange={setFindingText}
                   onImpressionChange={setImpressionText}
-                  title={
-                    canEditReportHeader && (report?.bodyParts?.length || 0) <= 1 ? reportTitle : undefined
-                  }
-                  onTitleChange={
-                    canEditReportHeader && !reportLocked && (report?.bodyParts?.length || 0) <= 1
-                      ? (v) => setReportTitle(sanitizeStudyReportHeader(v))
-                      : undefined
-                  }
                   scale={sheetScale}
                   onPageCount={setSheetPageCount}
                   focusFindingsKey={isOpen && report?.id ? `${report.id}:${isOpen ? '1' : '0'}` : null}
