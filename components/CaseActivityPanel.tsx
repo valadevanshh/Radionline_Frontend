@@ -6,6 +6,7 @@ import { ApiClient, ReportComment, getAccessToken, WS_BASE_URL, apiErrorMessage 
 import { Doctor, RadiologyStore, UserAccount, XRayReport } from '@/lib/radiology-store';
 import { hasCenterLevel } from '@/lib/access';
 import { formatPatientDisplayId } from '@/lib/uuid';
+import { historyAttachmentKind, historyAttachmentName, historyAttachmentUrls } from '@/lib/history-attachments';
 
 interface CaseActivityPanelProps {
   report: XRayReport;
@@ -83,7 +84,12 @@ export default function CaseActivityPanel({
   const [busy, setBusy] = useState(false);
   const [chatKind, setChatKind] = useState<'COMMENT' | 'RECHECK_REQ' | 'OTHER'>('COMMENT');
   const [files, setFiles] = useState<File[]>([]);
+  const [historySource, setHistorySource] = useState<Pick<XRayReport, 'clinicalHistoryImages' | 'dicomSnapshots'>>({
+    clinicalHistoryImages: report.clinicalHistoryImages,
+    dicomSnapshots: report.dicomSnapshots,
+  });
   const fileRef = React.useRef<HTMLInputElement | null>(null);
+  const historyFiles = React.useMemo(() => historyAttachmentUrls(historySource), [historySource]);
 
   useEffect(() => {
     setSession(RadiologyStore.getSession());
@@ -92,17 +98,31 @@ export default function CaseActivityPanel({
     return () => window.removeEventListener('radionline_session_changed', onSession);
   }, []);
 
+  useEffect(() => {
+    setHistorySource({
+      clinicalHistoryImages: report.clinicalHistoryImages,
+      dicomSnapshots: report.dicomSnapshots,
+    });
+  }, [report.id, report.clinicalHistoryImages, report.dicomSnapshots]);
+
   const load = useCallback(async () => {
     if (!report?.id) return;
     setLoading(true);
     setError(null);
     try {
-      const [thread, docs] = await Promise.all([
+      const [thread, docs, latest] = await Promise.all([
         ApiClient.getReportComments(report.id),
         ApiClient.getDoctors().catch(() => [] as Doctor[]),
+        ApiClient.getReportById(report.id).catch(() => null),
       ]);
       setComments(thread);
       setDoctors(docs);
+      if (latest) {
+        setHistorySource({
+          clinicalHistoryImages: latest.clinicalHistoryImages ?? report.clinicalHistoryImages,
+          dicomSnapshots: latest.dicomSnapshots ?? report.dicomSnapshots,
+        });
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load activity');
     } finally {
@@ -277,14 +297,54 @@ export default function CaseActivityPanel({
       )}
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50/50">
+        {historyFiles.length > 0 && (
+          <div className="bg-white border border-slate-200 rounded-md p-2.5 shadow-sm" data-testid="activity-history-attachments">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <Paperclip size={12} className="text-[#009ef7] shrink-0" />
+              <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border bg-sky-100 text-sky-800 border-sky-300">
+                History
+              </span>
+              <span className="text-[11px] font-semibold text-slate-800">
+                {historyFiles.length} attachment{historyFiles.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {historyFiles.map((url, idx) => {
+                const kind = historyAttachmentKind(url);
+                const name = historyAttachmentName(url, idx);
+                return (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="activity-history-attachment"
+                    className="inline-flex items-center gap-1 max-w-[180px] rounded border border-slate-200 bg-slate-50 hover:border-[#009ef7] text-[11px] text-slate-700 overflow-hidden"
+                    title={name}
+                  >
+                    {kind === 'image' ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={url} alt="" className="w-10 h-10 object-cover" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5 ml-1.5 shrink-0 text-slate-400" />
+                    )}
+                    <span className="truncate pr-1.5">{name}</span>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {loading && comments.length === 0 ? (
           <div className="text-[11px] text-slate-400 font-mono uppercase tracking-wider text-center py-8">
             Loading thread...
           </div>
         ) : comments.length === 0 ? (
-          <div className="text-[11px] text-slate-400 text-center py-8">
-            No flags, rechecks, or comments yet.
-          </div>
+          historyFiles.length === 0 ? (
+            <div className="text-[11px] text-slate-400 text-center py-8">
+              No flags, rechecks, or comments yet.
+            </div>
+          ) : null
         ) : (
           comments.map((c) => (
             <div
