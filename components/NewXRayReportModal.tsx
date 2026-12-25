@@ -806,18 +806,21 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
       }
       rememberModality(modality);
 
-      // New referring doctor for this centre (optional referral cut)
+      // New referring doctor for this centre. A Super Admin cut becomes that person's payout.
       const refName = withDr(referringDoctor, true);
       if (session?.role !== 'MANAGER' && saveReferrer && refName && centerId && !referrers.some((r) => stripDr(r.name).toUpperCase() === stripDr(refName).toUpperCase())) {
         try {
           await ApiClient.addCenterReferrer(centerId, {
             name: refName,
-            hasCut: refHasCut,
-            cutType: refHasCut ? refCutType : null,
-            cutValue: refHasCut ? Number(refCutValue) || 0 : null,
+            hasCut: isSuperAdmin && refHasCut,
+            cutType: isSuperAdmin && refHasCut ? refCutType : null,
+            cutValue: isSuperAdmin && refHasCut ? Number(refCutValue) || 0 : null,
           });
-        } catch {
-          /* the case upload still goes ahead */
+        } catch (err) {
+          setFormError(apiErrorMessage(err, 'Could not save this referring doctor.'));
+          setSubmitting(false);
+          setUploadPct(null);
+          return;
         }
       }
 
@@ -1513,7 +1516,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                           data-testid="report-referral-amount"
                         />
                         <div className="mt-1 text-[11px] text-slate-500">
-                          Leave blank to use the centre amount. Profit = centre charge − doctor payout − this referral amount.
+                          Leave blank to use the centre amount. A half rupee is rounded up. After sign-off, changing this amount updates the open referral invoice. Profit = centre charge − doctor payout − referral amount.
                         </div>
                       </div>
                     )}
@@ -1526,7 +1529,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                           <input type="checkbox" checked={saveReferrer} onChange={(e) => setSaveReferrer(e.target.checked)} className="accent-[#009ef7]" data-testid="save-referrer" />
                           Save as new referring doctor
                         </label>
-                        {saveReferrer && (
+                        {saveReferrer && isSuperAdmin && (
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <label className="inline-flex items-center gap-1.5 cursor-pointer">
                               <input type="checkbox" checked={refHasCut} onChange={(e) => setRefHasCut(e.target.checked)} className="accent-[#009ef7]" data-testid="referrer-cut" />

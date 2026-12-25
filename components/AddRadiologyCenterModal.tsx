@@ -312,7 +312,7 @@ export default function AddRadiologyCenterModal({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="font-semibold text-slate-700">Referral persons</div>
-                  <p className="text-[11px] text-slate-500">Amount we pay this person for each report from this centre. Add people first under Referral Persons.</p>
+                  <p className="text-[11px] text-slate-500">Amount we pay this person once for each signed report from this centre. A percent uses that report&apos;s centre charge, and a half rupee rounds up. A later change applies to reports signed after the change. Add people first under Referral Persons.</p>
                 </div>
                 <button
                   type="button"
