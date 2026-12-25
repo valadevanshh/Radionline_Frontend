@@ -112,6 +112,7 @@ async function main() {
       return route.fulfill({ headers, json: structuredClone(data) });
     });
 
+    await page.goto(`${baseURL}/login`);
     await page.goto(`${baseURL}/dashboard/workspace/case-history-1`);
     await page.getByTestId('history-attachments').waitFor();
     const topName = await page.getByTestId('history-attachment').innerText();
@@ -124,7 +125,26 @@ async function main() {
     assert.match(activityName, /87ad7f60c8c5493ca0c766565b\.jpg/);
     assert.equal(await page.getByText('No flags, rechecks, or comments yet.').count(), 0);
 
-    console.log('PASS: history attachment is visible in the viewer header and Case Activity panel');
+    const pagesBefore = browser.contexts()[0].pages().length;
+    await page.getByTestId('activity-history-attachment').click();
+    await page.getByTestId('upload-lightbox').waitFor();
+    assert.equal(page.url().includes('/login'), false);
+    assert.equal(browser.contexts()[0].pages().length, pagesBefore);
+    await page.getByTestId('lightbox-close').click();
+    await page.getByTestId('upload-lightbox').waitFor({ state: 'hidden' });
+    assert.match(page.url(), /\/dashboard\/workspace\/case-history-1/);
+    await page.getByTestId('case-activity-panel').waitFor();
+
+    await page.getByTestId('activity-history-attachment').click();
+    await page.getByTestId('upload-lightbox').waitFor();
+    assert.equal(browser.contexts()[0].pages().length, pagesBefore);
+    await page.goBack();
+    await page.getByTestId('upload-lightbox').waitFor({ state: 'hidden' });
+    assert.match(page.url(), /\/dashboard\/workspace\/case-history-1/);
+    assert.equal(page.url().includes('/login'), false);
+    await page.getByTestId('case-activity-panel').waitFor();
+
+    console.log('PASS: history attachment opens in the same screen and Back returns to Case Activity');
   } finally {
     await browser.close();
   }

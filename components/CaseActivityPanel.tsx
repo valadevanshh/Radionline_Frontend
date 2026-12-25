@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Flag, MessageSquare, RefreshCw, Send, X, AlertTriangle, Paperclip, FileText, Loader2 } from 'lucide-react';
-import { ApiClient, ReportComment, getAccessToken, WS_BASE_URL, apiErrorMessage } from '@/lib/api-client';
+import { ApiClient, ReportComment, getAccessToken, WS_BASE_URL, apiErrorMessage, resolveMediaUrl } from '@/lib/api-client';
 import { Doctor, RadiologyStore, UserAccount, XRayReport } from '@/lib/radiology-store';
 import { hasCenterLevel } from '@/lib/access';
 import { formatPatientDisplayId } from '@/lib/uuid';
 import { historyAttachmentKind, historyAttachmentName, historyAttachmentUrls } from '@/lib/history-attachments';
+import ImageLightbox, { type LightboxItem } from '@/components/ImageLightbox';
 
 interface CaseActivityPanelProps {
   report: XRayReport;
@@ -24,6 +25,24 @@ function formatThreadTime(v?: string | null): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return v;
   return d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function attachmentPreviewItem(url: string, name: string, key: string): LightboxItem {
+  const src = resolveMediaUrl(url) || url;
+  const label = `${name || ''} ${src}`;
+  const kind = /\.pdf(\?|#|$|\s)/i.test(label)
+    ? 'pdf'
+    : /\.dcm(\?|#|$|\s)/i.test(label)
+      ? 'dicom'
+      : 'image';
+  return {
+    key,
+    name,
+    downloadName: name,
+    kind,
+    imageUrl: kind === 'image' ? src : null,
+    pdfUrl: kind === 'pdf' ? src : null,
+  };
 }
 
 function kindLabel(kind: string) {
@@ -90,6 +109,40 @@ export default function CaseActivityPanel({
   });
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const historyFiles = React.useMemo(() => historyAttachmentUrls(historySource), [historySource]);
+  const [preview, setPreview] = useState<{ items: LightboxItem[]; idx: number } | null>(null);
+  const previewPushed = useRef(false);
+
+  const openPreview = (items: LightboxItem[], idx: number) => {
+    setPreview({ items, idx });
+    if (!previewPushed.current) {
+      // Preserve the router history state so mobile Back returns to this case.
+      const current = window.history.state;
+      const state =
+        current && typeof current === 'object'
+          ? { ...current, radionlineAttachmentPreview: true }
+          : { radionlineAttachmentPreview: true };
+      window.history.pushState(state, '', window.location.href);
+      previewPushed.current = true;
+    }
+  };
+
+  const closePreview = () => {
+    setPreview(null);
+    if (previewPushed.current) {
+      previewPushed.current = false;
+      window.history.back();
+    }
+  };
+
+  useEffect(() => {
+    const onPop = () => {
+      if (!previewPushed.current) return;
+      previewPushed.current = false;
+      setPreview(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => {
     setSession(RadiologyStore.getSession());
@@ -313,11 +366,10 @@ export default function CaseActivityPanel({
                 const kind = historyAttachmentKind(url);
                 const name = historyAttachmentName(url, idx);
                 return (
-                  <a
+                  <button
                     key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
+                    type="button"
+                    onClick={() => openPreview(historyFiles.map((itemUrl, itemIdx) => attachmentPreviewItem(itemUrl, historyAttachmentName(itemUrl, itemIdx), itemUrl)), idx)}
                     data-testid="activity-history-attachment"
                     className="inline-flex items-center gap-1 max-w-[180px] rounded border border-slate-200 bg-slate-50 hover:border-[#009ef7] text-[11px] text-slate-700 overflow-hidden"
                     title={name}
@@ -329,7 +381,7 @@ export default function CaseActivityPanel({
                       <FileText className="w-3.5 h-3.5 ml-1.5 shrink-0 text-slate-400" />
                     )}
                     <span className="truncate pr-1.5">{name}</span>
-                  </a>
+                  </button>
                 );
               })}
             </div>
@@ -371,16 +423,19 @@ export default function CaseActivityPanel({
               {!!c.attachments?.length && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="chat-attachments">
                   {c.attachments.map((a, i) => {
-                    const url = a.url || a.path;
+                    const url = resolveMediaUrl(a.url || a.path) || a.url || a.path;
                     const isImg = /\.(jpe?g|png|webp|gif|bmp)$/i.test(a.name || a.path);
+                    const items = (c.attachments || []).map((item, itemIdx) =>
+                      attachmentPreviewItem(item.url || item.path, item.name || `Attachment ${itemIdx + 1}`, `${c.id}-${itemIdx}`),
+                    );
                     return (
-                      <a
+                      <button
                         key={i}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
+                        type="button"
+                        onClick={() => openPreview(items, i)}
                         className="inline-flex items-center gap-1 max-w-[180px] rounded border border-slate-200 bg-slate-50 hover:border-[#009ef7] text-[11px] text-slate-700 overflow-hidden"
                         title={a.name}
+                        data-testid="chat-attachment"
                       >
                         {isImg ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -389,7 +444,7 @@ export default function CaseActivityPanel({
                           <FileText className="w-3.5 h-3.5 ml-1.5 shrink-0 text-slate-400" />
                         )}
                         <span className="truncate pr-1.5">{a.name}</span>
-                      </a>
+                      </button>
                     );
                   })}
                 </div>
@@ -560,6 +615,14 @@ export default function CaseActivityPanel({
 
       </div>
     </div>
+    {preview && (
+      <ImageLightbox
+        items={preview.items}
+        index={preview.idx}
+        onIndex={(idx) => setPreview((cur) => (cur ? { ...cur, idx } : cur))}
+        onClose={closePreview}
+      />
+    )}
     </>
   );
 }

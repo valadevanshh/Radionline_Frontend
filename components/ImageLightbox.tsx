@@ -63,6 +63,9 @@ export default function ImageLightbox({
         e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
       }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="flex items-center gap-2 px-3 py-2 text-white text-[13px]">
         <span className="truncate flex-1">
@@ -76,7 +79,7 @@ export default function ImageLightbox({
             aria-label="Download image"
             title="Download image"
             data-testid="lightbox-download"
-            className="h-9 px-3 rounded-full bg-white/10 hover:bg-white/20 inline-flex items-center gap-1.5 text-[13px] font-semibold"
+            className="h-10 px-3 rounded-full bg-white/10 hover:bg-white/20 inline-flex items-center gap-1.5 text-[13px] font-semibold"
           >
             <Download className="w-4 h-4" />
             <span className="hidden sm:inline">Download</span>
@@ -86,9 +89,11 @@ export default function ImageLightbox({
           type="button"
           onClick={onClose}
           aria-label="Close preview"
-          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+          data-testid="lightbox-close"
+          className="h-10 px-3 rounded-full bg-white text-slate-900 inline-flex items-center gap-1.5 text-[13px] font-semibold"
         >
           <X className="w-5 h-5" />
+          Close
         </button>
       </div>
       <div
@@ -96,10 +101,20 @@ export default function ImageLightbox({
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
       >
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt={item.name} onContextMenu={onImageContextMenu(item.imageUrl, fileLabel)} className="max-w-full max-h-full object-contain select-none" />
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            draggable={false}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={onImageContextMenu(item.imageUrl, fileLabel)}
+            className="max-w-full max-h-full object-contain select-none"
+          />
         ) : item.kind === 'pdf' && item.pdfUrl ? (
           <iframe src={item.pdfUrl} title={item.name} className="w-full max-w-4xl h-full bg-white rounded" />
         ) : (
@@ -109,7 +124,7 @@ export default function ImageLightbox({
               {item.kind === 'dicom' ? 'DICOM file' : 'File'}
               {item.sizeBytes ? ` (${Math.round(item.sizeBytes / 1024)} KB)` : ''}
             </div>
-            <div className="text-slate-400">Preview is not available here. Open it in the viewer.</div>
+            <div className="text-slate-400">Preview is not available for this file.</div>
           </div>
         )}
         {n > 1 && (
