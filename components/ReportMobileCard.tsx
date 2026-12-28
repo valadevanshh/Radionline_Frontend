@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Eye, MessageSquareText, Pencil, Trash2 } from 'lucide-react';
+import { Eye, Image as ImageIcon, MessageSquareText, Pencil, Trash2 } from 'lucide-react';
 import { XRayReport, formatDateDDMMYYYY } from '@/lib/radiology-store';
 import { formatAgeShort } from '@/lib/age-format';
 import { withDr } from '@/lib/doctor-name';
@@ -17,12 +17,14 @@ interface ReportMobileCardProps {
   showCenter: boolean;
   isDoctor: boolean;
   canPacs: boolean;
+  canViewImages?: boolean;
   canEdit: boolean;
   canDelete: boolean;
   viewDisabled?: boolean;
   pendingAge?: React.ReactNode;
   onSelectOption: (report: XRayReport, withHeader: boolean, bodyPart?: string, letterheadId?: string) => void;
   onOpenViewer: (report: XRayReport) => void;
+  onViewImages?: (report: XRayReport) => void;
   onChat: (report: XRayReport) => void;
   onEdit: (report: XRayReport) => void;
   onDelete: (id: string) => void;
@@ -34,12 +36,14 @@ export function ReportMobileCard({
   showCenter,
   isDoctor,
   canPacs,
+  canViewImages = false,
   canEdit,
   canDelete,
   viewDisabled = false,
   pendingAge,
   onSelectOption,
   onOpenViewer,
+  onViewImages,
   onChat,
   onEdit,
   onDelete,
@@ -135,6 +139,19 @@ export function ReportMobileCard({
             disabled={viewDisabled}
             disabledTitle="Centre is frozen — viewing reports is disabled"
           />
+          {canViewImages && onViewImages && (
+            <button
+              type="button"
+              onClick={() => onViewImages(report)}
+              disabled={viewDisabled}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#009ef7]/40 bg-white text-[#009ef7] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title="View uploaded images"
+              aria-label="View images"
+              data-testid="row-images"
+            >
+              <ImageIcon className="h-4 w-4" />
+            </button>
+          )}
           {canPacs && (
             <button
               type="button"

@@ -127,6 +127,13 @@ export function canOpenPacsWorkspace(session: UserAccount | null | undefined): b
   return session?.role === 'DOCTOR' || session?.role === 'SUPER_ADMIN';
 }
 
+/** Centre login: image icon to view uploaded study images and history attachments. */
+export function canViewCaseImages(session: UserAccount | null | undefined): boolean {
+  if (!session || session.role !== 'CENTER') return false;
+  if (!canViewCenterReports(session)) return false;
+  return hasCenterLevel(session, 'reports', 'read');
+}
+
 /** Delete: only Super Admin and Manager (Manager's delete waits for Super Admin approval). */
 export function canDeleteRecords(session: UserAccount | null | undefined): boolean {
   return session?.role === 'SUPER_ADMIN' || managerCan(session, 'reports', 'delete');

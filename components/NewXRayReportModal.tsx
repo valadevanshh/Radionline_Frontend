@@ -611,8 +611,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
     else if (badInt(ageD, AGE_MAX.D)) e.age = `Days must be 0–${AGE_MAX.D}`;
     if (!gender) e.gender = 'Choose gender';
     if (isEdit) {
-      const dates = Object.values(editStudyDates).length ? Object.values(editStudyDates) : [studyDate];
-      if (dates.some((d) => !isoToDDMMYYYY(d) || d > todayIso())) e.studyDate = 'Choose a valid study date (not in the future)';
+      if (!isoToDDMMYYYY(studyDate) || studyDate > todayIso()) e.studyDate = 'Choose a valid patient date (not in the future)';
     } else if (studies.some((s) => s.views.length > 0 && (!isoToDDMMYYYY(s.studyDate) || s.studyDate > todayIso()))) {
       e.studies = 'Choose a study date (not in the future) for every study';
     }
@@ -708,14 +707,9 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
           clinicalNotes: notes,
           isUrgent,
           isPortable,
-          studyDate:
-            isoToDDMMYYYY(
-              (initialReport.studies || []).length
-                ? editStudyDates[(initialReport.studies || [])[0].id] || studyDate
-                : studyDate,
-            ) || undefined,
+          studyDate: isoToDDMMYYYY(studyDate) || undefined,
           studyDates: Object.keys(editStudyDates).length
-            ? Object.fromEntries(Object.entries(editStudyDates).map(([id, d]) => [id, isoToDDMMYYYY(d)]))
+            ? Object.fromEntries(Object.keys(editStudyDates).map((id) => [id, isoToDDMMYYYY(studyDate)]))
             : undefined,
           addImages: scanPaths,
         });
@@ -1054,18 +1048,9 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                     ? (initialReport?.studies || []).map((st) => (
                         <span
                           key={st.id}
-                          className="inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold"
+                          className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold"
                         >
                           {st.bodyPart}
-                          <input
-                            type="date"
-                            value={editStudyDates[st.id] || ''}
-                            max={todayIso()}
-                            onChange={(e) => setEditStudyDates((m) => ({ ...m, [st.id]: e.target.value }))}
-                            aria-label={`Study date ${st.bodyPart}`}
-                            className="h-6 px-1 border border-slate-200 rounded text-[11px] font-normal"
-                            data-testid="edit-study-date"
-                          />
                         </span>
                       ))
                     : (initialReport?.bodyParts || []).map((bp) => (
@@ -1073,18 +1058,27 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                           {bp}
                         </span>
                       ))}
-                  {!(initialReport?.studies || []).length && (
-                    <input
-                      type="date"
-                      value={studyDate}
-                      max={todayIso()}
-                      onChange={(e) => setStudyDate(e.target.value)}
-                      aria-label="Study date"
-                      className="h-6 px-1 border border-slate-200 rounded text-[11px]"
-                      data-testid="edit-study-date"
-                    />
-                  )}
                 </div>
+                <label className="mt-2 block text-[11px] font-semibold text-slate-600" htmlFor="edit-patient-date">
+                  Patient date
+                </label>
+                <input
+                  id="edit-patient-date"
+                  type="date"
+                  value={studyDate}
+                  max={todayIso()}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setStudyDate(next);
+                    setEditStudyDates((prev) => Object.fromEntries(Object.keys(prev).map((id) => [id, next])));
+                  }}
+                  aria-label="Patient date"
+                  className="mt-1 h-8 px-2 border border-slate-200 rounded text-[12px]"
+                  data-testid="edit-study-date"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  This date updates the study date, uploaded date, completed date and report date. A centre edit is sent to the Super Admin for approval.
+                </p>
                 <FieldError msg={errors.studyDate} />
               </div>
             )}
