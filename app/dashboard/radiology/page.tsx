@@ -121,7 +121,7 @@ export default function RadiologyCentersPage() {
   }, [centers, searchQuery]);
 
   // Add centre: Super Admin saves at once; a Manager's request waits for Super Admin approval.
-  const handleAddCenter = async (center: Omit<RadiologyCenter, 'id' | 'createdAt'>) => {
+  const handleAddCenter = async (center: Omit<RadiologyCenter, 'id' | 'createdAt'> & { id?: string; referralAssignments?: import('@/lib/api-client').CenterReferralAssignment[] }) => {
     try {
       const saved = await ApiClient.saveCenter(center);
       if (isPendingApproval(saved)) {

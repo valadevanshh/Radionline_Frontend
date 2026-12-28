@@ -245,7 +245,7 @@ export interface DashboardData {
   bodyParts: { name: string; n: number }[];
   doctorCount: number;
   /** Super Admin only: invoice totals for the billing months the range touches */
-  revenue: { fromPeriod: string; toPeriod: string; centerBilling: number; doctorPayouts: number; net: number; currency: string } | null;
+  revenue: { fromPeriod: string; toPeriod: string; centerBilling: number; doctorPayouts: number; referralPayouts?: number; net: number; currency: string } | null;
 }
 
 export interface RevenueSummary {
@@ -304,6 +304,27 @@ export interface CenterReferrer {
   hasCut: boolean;
   cutType?: 'percent' | 'fixed' | null;
   cutValue?: number | null;
+  referralPersonId?: string | null;
+}
+
+export interface ReferralPerson {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  createdAt?: string;
+  updatedAt?: string | null;
+}
+
+export interface CenterReferralAssignment {
+  id?: string;
+  centerId?: string;
+  referralPersonId: string;
+  name?: string | null;
+  phone?: string | null;
+  amountType?: 'fixed' | 'percent';
+  amountValue?: number;
 }
 export interface ReportVersion {
   version?: number;
@@ -382,6 +403,8 @@ export interface CaseDetailsUpdate {
   gender?: 'Male' | 'Female' | 'Other';
   phone?: string;
   referringPhysicianName?: string;
+  referralAmount?: number;
+  referralAmountClear?: boolean;
   clinicalNotes?: string;
   isUrgent?: boolean;
   isPortable?: boolean;
@@ -911,7 +934,7 @@ export const ApiClient = {
     return fetchJson<RadiologyCenter[]>('/centers');
   },
 
-  async saveCenter(center: Partial<RadiologyCenter>) {
+  async saveCenter(center: Partial<RadiologyCenter> & { referralAssignments?: CenterReferralAssignment[] }) {
     return fetchJson<RadiologyCenter & Partial<PendingApprovalResult>>('/centers', {
       method: 'POST',
       body: JSON.stringify(center),
@@ -1192,7 +1215,7 @@ export const ApiClient = {
   },
 
   /** Super Admin: mark all invoices for a YYYY-MM period as paid. */
-  async markPeriodPaid(period: string, partyType?: 'center' | 'doctor') {
+  async markPeriodPaid(period: string, partyType?: 'center' | 'doctor' | 'referrer') {
     return fetchJson<{ period: string; partyType?: string | null; matched: number; updated: number }>(
       '/billing/mark-period-paid',
       {
@@ -1335,6 +1358,27 @@ export const ApiClient = {
 
   async getCenterReferrers(centerId: string) {
     return fetchJson<CenterReferrer[]>('/centers/' + encodeURIComponent(centerId) + '/referrers');
+  },
+  async getReferralPersons() {
+    return fetchJson<ReferralPerson[]>('/referral-persons');
+  },
+  async createReferralPerson(body: { name: string; phone?: string; email?: string; notes?: string }) {
+    return fetchJson<ReferralPerson>('/referral-persons', { method: 'POST', body: JSON.stringify(body) });
+  },
+  async updateReferralPerson(id: string, body: { name: string; phone?: string; email?: string; notes?: string }) {
+    return fetchJson<ReferralPerson>('/referral-persons/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(body) });
+  },
+  async deleteReferralPerson(id: string) {
+    return fetchJson<Record<string, never>>('/referral-persons/' + encodeURIComponent(id), { method: 'DELETE' });
+  },
+  async getCenterReferralAssignments(centerId: string) {
+    return fetchJson<CenterReferralAssignment[]>('/centers/' + encodeURIComponent(centerId) + '/referral-assignments');
+  },
+  async saveCenterReferralAssignments(centerId: string, body: CenterReferralAssignment[]) {
+    return fetchJson<CenterReferralAssignment[]>('/centers/' + encodeURIComponent(centerId) + '/referral-assignments', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
   },
   async addCenterReferrer(centerId: string, body: CenterReferrer) {
     return fetchJson<CenterReferrer>('/centers/' + encodeURIComponent(centerId) + '/referrers', {

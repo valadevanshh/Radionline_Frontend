@@ -27,6 +27,7 @@ import {
   UserCircle,
   UserCog,
   Landmark,
+  Handshake,
   QrCode,
 } from 'lucide-react';
 import { RadiologyStore, UserAccount, XRayReport } from '@/lib/radiology-store';
@@ -177,6 +178,7 @@ export default function Sidebar({
           { href: '/dashboard/invoices', label: 'Invoices', icon: Receipt },
           { href: '/dashboard/doctors', label: 'Doctors', icon: Users },
           { href: '/dashboard/radiology', label: 'Centers', icon: Building },
+          { href: '/dashboard/referral-persons', label: 'Referral Persons', icon: Handshake },
           { href: '/dashboard/center-info', label: 'Center Info', icon: Building },
           { href: '/dashboard/document-editor', label: 'Templates', icon: BookmarkPlus },
           { href: '/dashboard/center-users', label: 'Center Users', icon: UserCog },
