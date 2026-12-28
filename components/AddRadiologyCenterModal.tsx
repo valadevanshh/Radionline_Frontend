@@ -38,6 +38,7 @@ export default function AddRadiologyCenterModal({
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [people, setPeople] = useState<ReferralPerson[]>([]);
   const [assignments, setAssignments] = useState<CenterReferralAssignment[]>([]);
+  const [assignmentsLoaded, setAssignmentsLoaded] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -54,13 +55,22 @@ export default function AddRadiologyCenterModal({
     const admin = RadiologyStore.getSession()?.role === 'SUPER_ADMIN';
     setIsSuperAdmin(admin);
     setAssignments([]);
+    setAssignmentsLoaded(false);
     if (!admin) return;
+    let active = true;
     ApiClient.getReferralPersons().then(setPeople).catch(() => setPeople([]));
     if (initial?.id) {
       ApiClient.getCenterReferralAssignments(initial.id)
-        .then((rows) => setAssignments(Array.isArray(rows) ? rows : []))
-        .catch(() => setAssignments([]));
+        .then((rows) => {
+          if (!active || !Array.isArray(rows)) return;
+          setAssignments(rows);
+          setAssignmentsLoaded(true);
+        })
+        .catch(() => undefined);
+    } else {
+      setAssignmentsLoaded(true);
     }
+    return () => { active = false; };
   }, [isOpen, initial]);
 
   if (!isOpen) return null;
@@ -99,7 +109,7 @@ export default function AddRadiologyCenterModal({
           contactNumber,
           address,
           headerTemplateUrl: initial.headerTemplateUrl,
-          ...(isSuperAdmin ? { referralAssignments: assignments.filter((a) => a.referralPersonId) } : {}),
+          ...(isSuperAdmin && assignmentsLoaded ? { referralAssignments: assignments.filter((a) => a.referralPersonId) } : {}),
         });
         if (success === false) return;
         onClose();
@@ -307,7 +317,7 @@ export default function AddRadiologyCenterModal({
             </div>
           </div>
 
-          {isSuperAdmin && (
+          {isSuperAdmin && assignmentsLoaded && (
             <div className="pt-2 border-t border-slate-200 space-y-2" data-testid="center-referral-assignments">
               <div className="flex items-center justify-between gap-2">
                 <div>

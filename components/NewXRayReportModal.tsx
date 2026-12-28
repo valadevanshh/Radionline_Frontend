@@ -716,7 +716,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
           ...(isSuperAdmin
             ? (referralAmount.trim()
               ? { referralAmount: Number(referralAmount) || 0 }
-              : { referralAmountClear: true })
+              : initialReport.referralAmount != null ? { referralAmountClear: true } : {})
             : {}),
           clinicalNotes: notes,
           isUrgent,
