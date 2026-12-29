@@ -302,8 +302,9 @@ export interface MyWorkResponse {
 export interface CenterReferrer {
   name: string;
   hasCut: boolean;
-  cutType?: 'percent' | 'fixed' | null;
+  cutType?: 'percent' | 'fixed' | 'rates' | 'percent_rates' | null;
   cutValue?: number | null;
+  cutAdditional?: number | null;
   referralPersonId?: string | null;
 }
 
@@ -323,8 +324,30 @@ export interface CenterReferralAssignment {
   referralPersonId: string;
   name?: string | null;
   phone?: string | null;
-  amountType?: 'fixed' | 'percent';
+  amountType?: 'fixed' | 'percent' | 'rates' | 'percent_rates';
   amountValue?: number;
+  amountAdditional?: number;
+}
+
+export const REFERRAL_AMOUNT_TYPES = [
+  { id: 'fixed', label: '₹ / report' },
+  { id: 'percent', label: '% of charge' },
+  { id: 'rates', label: '₹ / First + extra view' },
+  { id: 'percent_rates', label: '% / First + extra view' },
+] as const;
+
+export function referralUsesSplitAmount(type?: string | null) {
+  return type === 'rates' || type === 'percent_rates';
+}
+
+export function referralAmountHint(row?: { amountType?: string; amountValue?: number; amountAdditional?: number } | null) {
+  if (!row) return '';
+  const value = row.amountValue || 0;
+  const extra = row.amountAdditional || 0;
+  if (row.amountType === 'percent') return `${value}% of centre charge`;
+  if (row.amountType === 'rates') return `₹${value} first view, ₹${extra} each extra view`;
+  if (row.amountType === 'percent_rates') return `${value}% of first view charge, ${extra}% of each extra view charge`;
+  return `₹${value} per report`;
 }
 export interface ReportVersion {
   version?: number;

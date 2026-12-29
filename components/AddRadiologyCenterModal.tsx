@@ -5,7 +5,7 @@ import type { ProfileDocument } from '@/lib/profile-documents';
 import React, { useState, useEffect } from 'react';
 import { X, Building, Check, FileImage, Key, Lock, Eye, EyeOff, Wand2 } from 'lucide-react';
 import { RadiologyCenter, RadiologyStore } from '@/lib/radiology-store';
-import { ApiClient, CenterReferralAssignment, ReferralPerson } from '@/lib/api-client';
+import { ApiClient, CenterReferralAssignment, REFERRAL_AMOUNT_TYPES, ReferralPerson, referralUsesSplitAmount } from '@/lib/api-client';
 
 interface AddRadiologyCenterModalProps {
   isOpen: boolean;
@@ -322,18 +322,18 @@ export default function AddRadiologyCenterModal({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="font-semibold text-slate-700">Referral persons</div>
-                  <p className="text-[11px] text-slate-500">Amount we pay this person once for each signed report from this centre. A percent uses that report&apos;s centre charge, and a half rupee rounds up. A later change applies to reports signed after the change. Add people first under Referral Persons.</p>
+                  <p className="text-[11px] text-slate-500">Choose how this person is paid for reports from this centre: rupees per report, a percent of the centre charge, rupees for the first view and each extra view, or a percent of the first-view charge and of each extra-view charge. Each body part starts again at the first view. Views use the same billable units as centre billing, including bilateral. A half rupee rounds up. A later change applies to reports signed after the change. Add people first under Referral Persons.</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setAssignments((prev) => [...prev, { referralPersonId: '', amountType: 'fixed', amountValue: 0 }])}
+                  onClick={() => setAssignments((prev) => [...prev, { referralPersonId: '', amountType: 'fixed', amountValue: 0, amountAdditional: 0 }])}
                   className="px-2 py-1 text-[11px] font-semibold border border-slate-300 bg-white"
                 >
                   Add
                 </button>
               </div>
               {assignments.map((row, idx) => (
-                <div key={`${row.referralPersonId}-${idx}`} className="grid grid-cols-1 sm:grid-cols-[1fr_90px_90px_auto] gap-2">
+                <div key={`${row.referralPersonId}-${idx}`} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(170px,210px)_72px_72px_auto] gap-2">
                   <select
                     value={row.referralPersonId}
                     onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, referralPersonId: e.target.value } : item))}
@@ -344,20 +344,34 @@ export default function AddRadiologyCenterModal({
                   </select>
                   <select
                     value={row.amountType || 'fixed'}
-                    onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, amountType: e.target.value as 'fixed' | 'percent' } : item))}
+                    onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, amountType: e.target.value as CenterReferralAssignment['amountType'] } : item))}
                     className="px-2 py-2 border border-slate-300 bg-white text-xs"
+                    aria-label="Referral pay type"
                   >
-                    <option value="fixed">₹ / report</option>
-                    <option value="percent">% of charge</option>
+                    {REFERRAL_AMOUNT_TYPES.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
                   </select>
                   <input
                     type="number"
                     min={0}
+                    max={row.amountType === 'percent' || row.amountType === 'percent_rates' ? 100 : undefined}
                     value={row.amountValue ?? 0}
                     onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, amountValue: Number(e.target.value) || 0 } : item))}
                     className="px-2 py-2 border border-slate-300 bg-white text-xs"
                     aria-label="Referral amount"
+                    placeholder={referralUsesSplitAmount(row.amountType) ? (row.amountType === 'percent_rates' ? 'First %' : 'First') : 'Amount'}
                   />
+                  {referralUsesSplitAmount(row.amountType) ? (
+                    <input
+                      type="number"
+                      min={0}
+                      max={row.amountType === 'percent_rates' ? 100 : undefined}
+                      value={row.amountAdditional ?? 0}
+                      onChange={(e) => setAssignments((prev) => prev.map((item, i) => i === idx ? { ...item, amountAdditional: Number(e.target.value) || 0 } : item))}
+                      className="px-2 py-2 border border-slate-300 bg-white text-xs"
+                      aria-label="Additional view amount"
+                      placeholder={row.amountType === 'percent_rates' ? 'Extra %' : 'Extra'}
+                    />
+                  ) : <span />}
                   <button type="button" onClick={() => setAssignments((prev) => prev.filter((_, i) => i !== idx))} className="px-2 py-1 text-[11px] text-rose-700">Remove</button>
                 </div>
               ))}

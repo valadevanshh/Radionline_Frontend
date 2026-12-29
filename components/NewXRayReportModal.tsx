@@ -18,7 +18,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { RadiologyStore, XRayReport, Doctor, RadiologyCenter } from '@/lib/radiology-store';
-import { ApiClient, apiErrorMessage, isPendingApproval, resolveMediaUrl, CenterReferrer, CenterReferralAssignment } from '@/lib/api-client';
+import { ApiClient, apiErrorMessage, isPendingApproval, resolveMediaUrl, CenterReferrer, CenterReferralAssignment, referralAmountHint, referralUsesSplitAmount } from '@/lib/api-client';
 import { centerIdsWith } from '@/lib/access';
 import { generateUUID, isUUID, formatPatientDisplayId } from '@/lib/uuid';
 import PatientAgeGender, { AGE_MAX } from '@/components/PatientAgeGender';
@@ -298,8 +298,9 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
   const [referrers, setReferrers] = useState<CenterReferrer[]>([]);
   const [saveReferrer, setSaveReferrer] = useState(false);
   const [refHasCut, setRefHasCut] = useState(false);
-  const [refCutType, setRefCutType] = useState<'percent' | 'fixed'>('percent');
+  const [refCutType, setRefCutType] = useState<'percent' | 'fixed' | 'rates' | 'percent_rates'>('fixed');
   const [refCutValue, setRefCutValue] = useState('');
+  const [refCutAdditional, setRefCutAdditional] = useState('');
   useEffect(() => {
     if (!centerId) { setReferrers([]); return; }
     let alive = true;
@@ -809,6 +810,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
             hasCut: isSuperAdmin && refHasCut,
             cutType: isSuperAdmin && refHasCut ? refCutType : null,
             cutValue: isSuperAdmin && refHasCut ? Number(refCutValue) || 0 : null,
+            cutAdditional: isSuperAdmin && refHasCut && referralUsesSplitAmount(refCutType) ? Number(refCutAdditional) || 0 : null,
           });
         } catch (err) {
           setFormError(apiErrorMessage(err, 'Could not save this referring doctor.'));
@@ -1505,7 +1507,7 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                           min={0}
                           value={referralAmount}
                           onChange={(e) => setReferralAmount(e.target.value)}
-                          placeholder={matchedReferral.amountType === 'percent' ? `${matchedReferral.amountValue || 0}% of centre charge` : `Centre amount ₹${matchedReferral.amountValue || 0}`}
+                          placeholder={referralAmountHint(matchedReferral)}
                           style={compactField}
                           data-testid="report-referral-amount"
                         />
@@ -1531,11 +1533,16 @@ export default function NewXRayReportModal({ isOpen, onClose, onSave, initialRep
                             </label>
                             {refHasCut && (
                               <>
-                                <select value={refCutType} onChange={(e) => setRefCutType(e.target.value as 'percent' | 'fixed')} className="h-6 border border-slate-300 rounded px-1 text-[11px]" aria-label="Cut type">
-                                  <option value="percent">%</option>
-                                  <option value="fixed">{'\u20B9'} fixed</option>
+                                <select value={refCutType} onChange={(e) => setRefCutType(e.target.value as typeof refCutType)} className="h-6 border border-slate-300 rounded px-1 text-[11px]" aria-label="Cut type">
+                                  <option value="fixed">₹ / report</option>
+                                  <option value="percent">% of charge</option>
+                                  <option value="rates">₹ / First + extra view</option>
+                                  <option value="percent_rates">% / First + extra view</option>
                                 </select>
-                                <input type="number" min={0} max={refCutType === 'percent' ? 100 : undefined} value={refCutValue} onChange={(e) => setRefCutValue(e.target.value)} placeholder={refCutType === 'percent' ? 'e.g. 10' : 'e.g. 50'} className="h-6 w-20 border border-slate-300 rounded px-1 text-[11px]" aria-label="Cut value" data-testid="referrer-cut-value" />
+                                <input type="number" min={0} max={refCutType === 'percent' || refCutType === 'percent_rates' ? 100 : undefined} value={refCutValue} onChange={(e) => setRefCutValue(e.target.value)} placeholder={refCutType === 'percent' ? 'e.g. 10' : refCutType === 'percent_rates' ? 'First %' : refCutType === 'rates' ? 'First' : 'e.g. 50'} className="h-6 w-20 border border-slate-300 rounded px-1 text-[11px]" aria-label="Cut value" data-testid="referrer-cut-value" />
+                                {referralUsesSplitAmount(refCutType) && (
+                                  <input type="number" min={0} max={refCutType === 'percent_rates' ? 100 : undefined} value={refCutAdditional} onChange={(e) => setRefCutAdditional(e.target.value)} placeholder={refCutType === 'percent_rates' ? 'Extra %' : 'Extra'} className="h-6 w-20 border border-slate-300 rounded px-1 text-[11px]" aria-label="Additional view amount" />
+                                )}
                               </>
                             )}
                           </div>
